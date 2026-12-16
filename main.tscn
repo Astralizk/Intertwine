@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://cpes1nheoeibq"]
+
+[ext_resource type="Script" uid="uid://bswcc8y0fi2hm" path="res://player_1.gd" id="1_ig7tw"]
+
+[node name="Main" type="Node2D" unique_id=1199269286]
+
+[node name="Arena" type="Node2D" parent="." unique_id=1813185981]
+
+[node name="Player1" type="CharacterBody2D" parent="." unique_id=1935399434]
+script = ExtResource("1_ig7tw")
+
+[node name="Player2" type="CharacterBody2D" parent="." unique_id=920464902]
