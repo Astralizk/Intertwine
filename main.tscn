@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://cpes1nheoeibq"]
 
 [ext_resource type="Script" uid="uid://bswcc8y0fi2hm" path="res://player_1.gd" id="1_ig7tw"]
+[ext_resource type="Script" uid="uid://cc5wyjxpmuy7q" path="res://player_2.gd" id="2_0xm2m"]
+[ext_resource type="Texture2D" uid="uid://crmi3hpncu2kn" path="res://icon.svg" id="2_h2yge"]
+[ext_resource type="Script" uid="uid://cwcs5foalmktn" path="res://grid_manager.gd" id="4_1bvp3"]
 
 [node name="Main" type="Node2D" unique_id=1199269286]
 
@@ -9,4 +12,18 @@
 [node name="Player1" type="CharacterBody2D" parent="." unique_id=1935399434]
 script = ExtResource("1_ig7tw")
 
+[node name="Sprite2D" type="Sprite2D" parent="Player1" unique_id=88332118]
+position = Vector2(0.5, 0.5)
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_h2yge")
+
 [node name="Player2" type="CharacterBody2D" parent="." unique_id=920464902]
+script = ExtResource("2_0xm2m")
+player_number = 2
+
+[node name="Sprite2D" type="Sprite2D" parent="Player2" unique_id=1568444126]
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_h2yge")
+
+[node name="GridManager" type="Node2D" parent="." unique_id=1770385399]
+script = ExtResource("4_1bvp3")
