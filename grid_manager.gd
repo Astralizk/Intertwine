@@ -49,3 +49,10 @@ func _draw():
 		var start := Vector2(0, y * tile_size)
 		var end := Vector2(arena_width * tile_size, y * tile_size)
 		draw_line(start, end, Color(0.4, 0.4, 0.4, 0.5))
+		
+func register_object(object: Node2D, tile: Vector2i) -> bool:
+	if not is_inside_arena(tile) or is_tile_occupied(tile):
+		return false
+		
+	occupied_tiles[tile] = object
+	return true

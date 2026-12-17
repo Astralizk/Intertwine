@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://cc5wyjxpmuy7q" path="res://player_2.gd" id="2_0xm2m"]
 [ext_resource type="Texture2D" uid="uid://crmi3hpncu2kn" path="res://icon.svg" id="2_h2yge"]
 [ext_resource type="Script" uid="uid://cwcs5foalmktn" path="res://grid_manager.gd" id="4_1bvp3"]
+[ext_resource type="PackedScene" uid="uid://cr2rjp0ctds5t" path="res://crate.tscn" id="5_lquwl"]
 
 [node name="Main" type="Node2D" unique_id=1199269286]
 
@@ -28,3 +29,6 @@ texture = ExtResource("2_h2yge")
 
 [node name="GridManager" type="Node2D" parent="." unique_id=1770385399]
 script = ExtResource("4_1bvp3")
+
+[node name="Crate" parent="." unique_id=1521908688 instance=ExtResource("5_lquwl")]
+position = Vector2(82, 62)
