@@ -176,13 +176,25 @@ func handle_smash(delta):
 		
 	if Input.is_action_just_released("HAMMER 4") and smash_charging:
 		smash_charging = false
+		
 		if smash_timer >= smash_charge_time:
 			var target = grid_position + facing_direction
-			print("SMASHED, destroy target:", target)
+			
+			if grid_manager.is_tile_occupied(target):
+				var object = grid_manager.occupied_tiles[target]
+				
+				if not (object is bool):
+					grid_manager.occupied_tiles.erase(target)
+					object.queue_free()
+					print("smashed")
+				else:
+					print("cant smash a play- ayo??")
+			else:
+				print("nothing to smash :<")
 		else:
-			print("smash cnacelled: not charged enought")
-		smash_timer = 0.0
-		
+			print('smashed got canceled cuz not charged enough')
+			
+			smash_timer = 0.0
 func handle_wolfs_smash(delta):
 	if wolfs_smash_timer > 0.0:
 		wolfs_smash_timer -= delta
