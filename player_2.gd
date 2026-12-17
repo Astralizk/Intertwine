@@ -11,6 +11,7 @@ extends CharacterBody2D
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 
+
 var grid_position: Vector2i
 var is_moving := false
 var move_timer := 0.0
@@ -108,7 +109,7 @@ func tectonic_movement():
 		
 	var object = grid_manager.occupied_tiles[target]
 	
-	if object == true or object == self:
+	if object is bool or object == self:
 		return
 		
 	if grid_manager.is_tile_occupied(destination):
@@ -123,19 +124,22 @@ func tectonic_movement():
 
 #updraft
 func aerial_draft():
+	print("AERIAL DRAFT ACTIVATED")
 	var target = get_front_tile()
-	
+	print("target:", target)
+	print("occupied: ", grid_manager.is_tile_occupied(target))
 	if not grid_manager.is_tile_occupied(target):
 		return
 		
 	var object = grid_manager.occupied_tiles[target]
 	
-	if object == true or object == self:
+	if object is bool or object == self:
+		return
+		
+	if aerial_tiles.has(target):
 		return
 		
 	aerial_tiles[target] = object
-	grid_manager.occupied_tiles.erase(target)
-	
 	object.position.y -= 48
 	
 	print("aerotile created: ", target)

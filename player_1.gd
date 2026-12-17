@@ -13,6 +13,7 @@ extends CharacterBody2D
 @export var wolfs_smash_cooldown := 5.0
 
 @onready var grid_manager = get_parent().get_node("GridManager")
+@onready var windrunner = get_parent().get_node("Player2")
 
 var grid_position: Vector2i
 var is_moving := false
@@ -54,6 +55,7 @@ func _process(delta):
 	handle_sledgehammer(delta)
 	handle_nail(delta)
 	handle_smash(delta)
+	handle_impact(delta)
 	handle_wolfs_smash(delta)
 	
 	if direction != last_direction:
@@ -61,9 +63,6 @@ func _process(delta):
 		last_direction = direction
 	if direction != Vector2i.ZERO:
 		facing_direction = direction
-	if is_charging:
-		charge_timer += delta
-		print("Charge timeee:", charge_timer)
 		
 	if is_moving:
 		return
@@ -134,19 +133,39 @@ func handle_impact(delta):
 		impact_timer = 0.0
 		
 func handle_nail(delta):
-	if Input.is_action_just_pressed("HAMMER 3"):
+	if Input.is_action_just_pressed("HAMMER 3") and not nail_charging:
 		nail_charging = true
 		nail_timer = 0.0
 		
-		if nail_charging:
-			nail_timer += delta
+	if nail_charging:
+		nail_timer += delta
 
-		if Input.is_action_just_released("HAMMER 3") and nail_charging:
-			nail_charging = false
-			print("NAIL! Target: ", grid_position + facing_direction)
-			print("Charge: ", clampf(nail_timer / nail_charge_time, 0.0, 1.0) * 100, "%")
-			nail_timer = 0.0
+	if Input.is_action_just_released("HAMMER 3") and nail_charging:
+		nail_charging = false
+		
+		var target = grid_position + facing_direction
+		var charge = clampf(nail_timer / nail_charge_time, 0.0, 1.0)
+		if windrunner.aerial_tiles.has(target):
+			var object = windrunner.aerial_tiles[target]
+			var destination = target + facing_direction * 3
 			
+			if not grid_manager.is_inside_arena(destination):
+				print("nials outa range")
+				return
+				
+			if grid_manager.is_tile_occupied(destination):
+				print("nail: destination is blocked damn")
+				return
+				
+			windrunner.aerial_tiles.erase(target)
+			grid_manager.occupied_tiles.erase(target)
+			object.grid_position = destination
+			grid_manager.occupied_tiles[destination] = object
+				
+			var tween = create_tween()
+			tween.tween_property(object, "position", grid_manager.grid_to_world(destination), 0.2)
+				
+			print("nail launched! damage:", int(charge * 50))
 func handle_smash(delta):
 	if Input.is_action_just_pressed("HAMMER 4"):
 		smash_charging = true
