@@ -4,6 +4,8 @@ extends CharacterBody2D
 @export var move_duration := 0.11
 @export var repeat_delay := 0.12
 
+@export var sledgehammer_charge_time := 2.0
+@export var sledgehammer_max_damage := 100
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 
@@ -11,6 +13,10 @@ var grid_position: Vector2i
 var is_moving := false
 var move_timer := 0.0
 var last_direction := Vector2i.ZERO
+
+var is_charging := false
+var charge_timer := 0.0
+var facing_direction := Vector2i.DOWN
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -32,9 +38,15 @@ func get_input_direction() -> Vector2i:
 
 func _process(delta):
 	var direction := get_input_direction()
+	handle_sledgehammer(delta)
 	if direction != last_direction:
 		move_timer = 0.0
 		last_direction = direction
+	if direction != Vector2i.ZERO:
+		facing_direction = direction
+	if is_charging:
+		charge_timer += delta
+		print("Charge timeee:", charge_timer)
 		
 	if is_moving:
 		return
@@ -63,3 +75,29 @@ func move_to_tile(direction: Vector2i):
 	grid_position = target_tile
 	is_moving = false
 	move_timer = 0.0
+	
+func handle_sledgehammer(delta):
+	if Input.is_action_just_pressed("HAMMER 1"):
+		is_charging = true
+		charge_timer = 0.0
+		
+	if is_charging:
+		charge_timer += delta
+		
+	if Input.is_action_just_released("HAMMER 1") and is_charging:
+		release_sledgehammer()
+		
+func release_sledgehammer():
+	is_charging = false
+	
+	var charge_ratio = clampf(charge_timer / sledgehammer_charge_time, 0.0, 1.0)
+	var damage = int(charge_ratio * sledgehammer_max_damage)
+	
+	var target_tile = grid_position + facing_direction
+	
+	print("sledge")
+	print("Target tile: ", target_tile)
+	print("Charge: ", charge_ratio * 100, "%")
+	print("Damage: ", damage)
+	
+	charge_timer = 0.0
