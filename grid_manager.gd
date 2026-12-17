@@ -29,6 +29,7 @@ func move_player(old_tile: Vector2i, new_tile: Vector2i) -> bool:
 	
 	if not is_inside_arena(new_tile):
 		return false
+		
 	occupied_tiles.erase(old_tile)
 	occupied_tiles[new_tile] = true
 	return true

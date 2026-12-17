@@ -21,6 +21,11 @@ texture = ExtResource("2_h2yge")
 [node name="Player2" type="CharacterBody2D" parent="." unique_id=920464902]
 script = ExtResource("2_0xm2m")
 player_number = 2
+move_duration = null
+repeat_delay = null
+wind_cooldown = null
+cloak_cooldown = null
+curse_max_range = null
 
 [node name="Sprite2D" type="Sprite2D" parent="Player2" unique_id=1568444126]
 position = Vector2(16, 16)

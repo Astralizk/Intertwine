@@ -6,6 +6,11 @@ extends CharacterBody2D
 
 @export var sledgehammer_charge_time := 2.0
 @export var sledgehammer_max_damage := 100
+@export var impact_max_charge := 2.0
+@export var impact_damage := 60
+@export var nail_charge_time := 1.5
+@export var smash_charge_time := 2.0
+@export var wolfs_smash_cooldown := 5.0
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 
@@ -17,6 +22,14 @@ var last_direction := Vector2i.ZERO
 var is_charging := false
 var charge_timer := 0.0
 var facing_direction := Vector2i.DOWN
+
+var wolfs_smash_timer := 0.0
+var smash_charging := false
+var smash_timer := 0.0
+var nail_charging := false
+var nail_timer := 0.0
+var impact_charging := false
+var impact_timer := 0.0
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -39,6 +52,10 @@ func get_input_direction() -> Vector2i:
 func _process(delta):
 	var direction := get_input_direction()
 	handle_sledgehammer(delta)
+	handle_nail(delta)
+	handle_smash(delta)
+	handle_wolfs_smash(delta)
+	
 	if direction != last_direction:
 		move_timer = 0.0
 		last_direction = direction
@@ -101,3 +118,68 @@ func release_sledgehammer():
 	print("Damage: ", damage)
 	
 	charge_timer = 0.0
+	
+func handle_impact(delta):
+	if Input.is_action_just_pressed("HAMMER 2") and not impact_charging:
+		impact_charging = true
+		impact_timer = 0.0
+		
+	if impact_charging:
+		impact_timer += delta
+		
+	if Input.is_action_just_released("HAMMER 2") and impact_charging:
+		impact_charging = false
+		var damage = impact_damage *  clampf(impact_timer / impact_max_charge, 0.0, 1.0)
+		print("impact damage:", damage)
+		impact_timer = 0.0
+		
+func handle_nail(delta):
+	if Input.is_action_just_pressed("HAMMER 3"):
+		nail_charging = true
+		nail_timer = 0.0
+		
+		if nail_charging:
+			nail_timer += delta
+
+		if Input.is_action_just_released("HAMMER 3") and nail_charging:
+			nail_charging = false
+			print("NAIL! Target: ", grid_position + facing_direction)
+			print("Charge: ", clampf(nail_timer / nail_charge_time, 0.0, 1.0) * 100, "%")
+			nail_timer = 0.0
+			
+func handle_smash(delta):
+	if Input.is_action_just_pressed("HAMMER 4"):
+		smash_charging = true
+		smash_timer = 0.0
+		
+	if smash_charging:
+		smash_timer += delta
+		
+	if Input.is_action_just_released("HAMMER 4") and smash_charging:
+		smash_charging = false
+		if smash_timer >= smash_charge_time:
+			var target = grid_position + facing_direction
+			print("SMASHED, destroy target:", target)
+		else:
+			print("smash cnacelled: not charged enought")
+		smash_timer = 0.0
+		
+func handle_wolfs_smash(delta):
+	if wolfs_smash_timer > 0.0:
+		wolfs_smash_timer -= delta
+		
+	if Input.is_action_just_pressed("HAMMER 5") and wolfs_smash_timer <= 0.0:
+		var target = grid_position + facing_direction
+		var landing_tile = target
+		
+		if grid_manager.is_inside_arena(landing_tile) and not grid_manager.is_tile_occupied(landing_tile):
+			var old_tile = grid_position
+			
+			if grid_manager.move_player(old_tile, landing_tile):
+				grid_position = landing_tile
+				var tween = create_tween()
+				tween.tween_property(self, "position", grid_manager.grid_to_world(landing_tile), move_duration)
+				
+				wolfs_smash_timer = wolfs_smash_cooldown
+				print("wolfs smash landing:", landing_tile)
+				print("strike tile: ", landing_tile + facing_direction)
