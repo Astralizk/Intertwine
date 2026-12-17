@@ -135,6 +135,7 @@ func handle_impact(delta):
 	if impact_charging:
 		impact_timer += delta
 		repeat_delay = 0.4
+		move_duration = 0.35
 		
 		if impact_timer >= impact_max_charge:
 			release_impact()
@@ -145,16 +146,17 @@ func handle_impact(delta):
 func release_impact():
 	impact_charging = false
 	repeat_delay = impact_original_speed
+	move_duration = 0.11
+
 	
 	var charge_ratio = clampf(impact_timer / impact_max_charge, 0.0, 1.0)
 	var damage = impact_damage * charge_ratio
 	
 	var target = grid_position + facing_direction
 	
-	if not grid_manager.is_tile_occupied(target):
-		impact_stunned = true
-		await get_tree().create_timer(impact_miss_stun_time).timeout
-		impact_stunned = false
+	impact_stunned = true
+	await get_tree().create_timer(impact_miss_stun_time).timeout
+	impact_stunned = false
 	
 	print("impact relaesed:")
 	print("target:", target)
