@@ -12,6 +12,8 @@ extends CharacterBody2D
 @export var smash_charge_time := 2.0
 @export var wolfs_smash_cooldown := 5.0
 
+@export var impact_miss_stun_time := 0.5
+
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var windrunner = get_parent().get_node("Player2")
 
@@ -31,6 +33,8 @@ var nail_charging := false
 var nail_timer := 0.0
 var impact_charging := false
 var impact_timer := 0.0
+var impact_stunned := false
+var impact_original_speed := repeat_delay
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -51,6 +55,9 @@ func get_input_direction() -> Vector2i:
 	return direction
 
 func _process(delta):
+	if impact_stunned:
+		return
+	
 	var direction := get_input_direction()
 	handle_sledgehammer(delta)
 	handle_nail(delta)
@@ -64,12 +71,14 @@ func _process(delta):
 	if direction != Vector2i.ZERO:
 		facing_direction = direction
 		
+		
 	if is_moving:
 		return
 
 	if direction == Vector2i.ZERO:
 		move_timer = 0.0
 		return
+		
 			
 	move_timer -= delta
 	if move_timer <= 0.0:
@@ -125,13 +134,33 @@ func handle_impact(delta):
 		
 	if impact_charging:
 		impact_timer += delta
+		repeat_delay = 0.4
 		
+		if impact_timer >= impact_max_charge:
+			release_impact()
+			
 	if Input.is_action_just_released("HAMMER 2") and impact_charging:
-		impact_charging = false
-		var damage = impact_damage *  clampf(impact_timer / impact_max_charge, 0.0, 1.0)
-		print("impact damage:", damage)
-		impact_timer = 0.0
-		
+		release_impact()
+ 
+func release_impact():
+	impact_charging = false
+	repeat_delay = impact_original_speed
+	
+	var charge_ratio = clampf(impact_timer / impact_max_charge, 0.0, 1.0)
+	var damage = impact_damage * charge_ratio
+	
+	var target = grid_position + facing_direction
+	
+	if not grid_manager.is_tile_occupied(target):
+		impact_stunned = true
+		await get_tree().create_timer(impact_miss_stun_time).timeout
+		impact_stunned = false
+	
+	print("impact relaesed:")
+	print("target:", target)
+	print("damage:", damage)
+	
+	impact_timer = 0.0
 func handle_nail(delta):
 	if Input.is_action_just_pressed("HAMMER 3") and not nail_charging:
 		nail_charging = true
@@ -151,10 +180,12 @@ func handle_nail(delta):
 			
 			if not grid_manager.is_inside_arena(destination):
 				print("nials outa range")
+				nail_timer = 0.0
 				return
 				
 			if grid_manager.is_tile_occupied(destination):
 				print("nail: destination is blocked damn")
+				nail_timer = 0.0
 				return
 				
 			windrunner.aerial_tiles.erase(target)
@@ -194,23 +225,34 @@ func handle_smash(delta):
 		else:
 			print('smashed got canceled cuz not charged enough')
 			
-			smash_timer = 0.0
+		smash_timer = 0.0
 func handle_wolfs_smash(delta):
 	if wolfs_smash_timer > 0.0:
 		wolfs_smash_timer -= delta
 		
 	if Input.is_action_just_pressed("HAMMER 5") and wolfs_smash_timer <= 0.0:
-		var target = grid_position + facing_direction
-		var landing_tile = target
+		var landing_tile = grid_position + facing_direction * 2
 		
-		if grid_manager.is_inside_arena(landing_tile) and not grid_manager.is_tile_occupied(landing_tile):
-			var old_tile = grid_position
+		if not grid_manager.is_inside_arena(landing_tile):
+			return
 			
-			if grid_manager.move_player(old_tile, landing_tile):
-				grid_position = landing_tile
-				var tween = create_tween()
-				tween.tween_property(self, "position", grid_manager.grid_to_world(landing_tile), move_duration)
+		if grid_manager.is_tile_occupied(landing_tile):
+			return
+			
+		var old_tile = grid_position
+		if grid_manager.move_player(old_tile, landing_tile):
+			grid_position = landing_tile
+			
+			var tween = create_tween()
+			tween.tween_property(self, "position", grid_manager.grid_to_world(landing_tile), move_duration)
+			var strike_tile = landing_tile + facing_direction 
+			
+			if grid_manager.is_tile_occupied(strike_tile):
+				var object = grid_manager.occupied_tiles[strike_tile]
 				
-				wolfs_smash_timer = wolfs_smash_cooldown
-				print("wolfs smash landing:", landing_tile)
-				print("strike tile: ", landing_tile + facing_direction)
+				if not (object is bool):
+					grid_manager.occupied_tiles.erase(strike_tile)
+					object.queue_free()
+					print("wolfs smash destroyed crate or smth")
+					
+			wolfs_smash_timer = wolfs_smash_cooldown
