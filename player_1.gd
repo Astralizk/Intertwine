@@ -16,6 +16,7 @@ extends CharacterBody2D
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var windrunner = get_parent().get_node("Player2")
+@onready var snake_boss = get_parent().get_node_or_null("SnekBoss")
 
 var grid_position: Vector2i
 var is_moving := false
@@ -40,7 +41,11 @@ func _ready():
 	grid_position = grid_manager.world_to_grid(position)
 	position = grid_manager.grid_to_world(grid_position)
 	grid_manager.register_player(self, grid_position)
-
+func hit_snake(tile: Vector2i, damage: int) -> bool:
+	if snake_boss == null or not is_instance_valid(snake_boss):
+		return false
+	return snake_boss.damage_segment_at(tile, damage)
+	
 func get_input_direction() -> Vector2i:
 	var direction := Vector2i.ZERO
 	if player_number == 1:
@@ -125,6 +130,13 @@ func release_sledgehammer():
 	print("Charge: ", charge_ratio * 100, "%")
 	print("Damage: ", damage)
 	
+	if damage > 0 and hit_snake(target_tile, damage):
+		print("SLEDGEHAMMER HIT SNAKE!")
+	else:
+		impact_stunned = true
+		await get_tree().create_timer(impact_miss_stun_time).timeout
+		impact_stunned = false
+	
 	charge_timer = 0.0
 	
 func handle_impact(delta):
@@ -154,9 +166,12 @@ func release_impact():
 	
 	var target = grid_position + facing_direction
 	
-	impact_stunned = true
-	await get_tree().create_timer(impact_miss_stun_time).timeout
-	impact_stunned = false
+	if hit_snake(target, int(damage)):
+		print("IMPACT HIT SNAKE")
+	else:
+		impact_stunned = true
+		await get_tree().create_timer(impact_miss_stun_time).timeout
+		impact_stunned = false
 	
 	print("impact relaesed:")
 	print("target:", target)
@@ -179,6 +194,14 @@ func handle_nail(delta):
 		if windrunner.aerial_tiles.has(target):
 			var object = windrunner.aerial_tiles[target]
 			var destination = target + facing_direction * 3
+			var damage = int(charge * 50)
+			if hit_snake(destination, damage):
+				windrunner.aerial_tiles.erase(target)
+				grid_manager.occupied_tiles.erase(target)
+				object.queue_free()
+				print("NAIL HIT SNAKE!")
+				nail_timer = 0.0
+				return
 			
 			if not grid_manager.is_inside_arena(destination):
 				print("nials outa range")
@@ -212,6 +235,10 @@ func handle_smash(delta):
 		
 		if smash_timer >= smash_charge_time:
 			var target = grid_position + facing_direction
+			if hit_snake(target, 75):
+				print("SMASH HIT SNAKE YAY")
+				smash_timer = 0.0
+				return
 			
 			if grid_manager.is_tile_occupied(target):
 				var object = grid_manager.occupied_tiles[target]
@@ -248,6 +275,8 @@ func handle_wolfs_smash(delta):
 			var tween = create_tween()
 			tween.tween_property(self, "position", grid_manager.grid_to_world(landing_tile), move_duration)
 			var strike_tile = landing_tile + facing_direction 
+			if hit_snake(strike_tile, 100):
+				print("WOLF'S SMASH HIT SNAKE YAY	")
 			
 			if grid_manager.is_tile_occupied(strike_tile):
 				var object = grid_manager.occupied_tiles[strike_tile]
