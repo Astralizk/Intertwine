@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://unw2u61xt375"]
+
+[ext_resource type="Script" uid="uid://isreet7dnqkv" path="res://snek_boss.gd" id="1_j4aqx"]
+
+[node name="SnekBoss" type="Node2D" unique_id=1391690184]
+script = ExtResource("1_j4aqx")
