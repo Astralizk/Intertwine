@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://crmi3hpncu2kn" path="res://icon.svg" id="2_h2yge"]
 [ext_resource type="Script" uid="uid://cwcs5foalmktn" path="res://grid_manager.gd" id="4_1bvp3"]
 [ext_resource type="PackedScene" uid="uid://cr2rjp0ctds5t" path="res://crate.tscn" id="5_lquwl"]
+[ext_resource type="PackedScene" uid="uid://unw2u61xt375" path="res://snek_boss.tscn" id="6_7mycd"]
 
 [node name="Main" type="Node2D" unique_id=1199269286]
 
@@ -32,3 +33,5 @@ script = ExtResource("4_1bvp3")
 
 [node name="Crate" parent="." unique_id=1521908688 instance=ExtResource("5_lquwl")]
 position = Vector2(48, 16)
+
+[node name="SnekBoss" parent="." unique_id=1391690184 instance=ExtResource("6_7mycd")]

@@ -1,3 +1,4 @@
+
 extends Node2D
 
 #snek boss settings gng
@@ -12,7 +13,6 @@ extends Node2D
 @export var max_bombs := 4
 @export var apples_to_release_tile := 3
 @export var healing_per_apple := 15
-@export var border_break_health_percent := 40.0
 @export var player_damage := 10
 @export var player_stun_time := 0.5
 @export var bomb_damage := 25
@@ -46,6 +46,7 @@ var move_timer := 0.0
 var bomb_timer := 0.0
 var apple_timer := 0.0
 var attack_timer := 0.0
+var attack_step_timer := 0.0
 
 var current_mood := "HUNTING"
 var current_attack := ""
@@ -62,40 +63,42 @@ var healing_enabled := true
 
 var rng := RandomNumberGenerator.new()
 
-const DIRECTIONS :=[Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+const DIRECTIONS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 #initizalition this is the worst thing ever i hate this bsos FUFCK THIS THING
 
 func _ready():
 	rng.randomize()
 	head_current_health = head_health
-	
+
 	head_position = Vector2i(grid_manager.arena_width / 2, grid_manager.arena_height / 2)
+
 	for i in range(starting_segments):
 		body_positions.append(head_position + Vector2i(0, i + 1))
 		body_health.append(segment_health)
-		
+
 	for i in range(3):
 		spawn_apple()
-		
+
 	for i in range(2):
 		spawn_bomb()
-		
+
 	queue_redraw()
-	
+
+
 func _process(delta):
 	update_mood()
-	
+
 	apple_timer += delta
 	bomb_timer += delta
 	attack_timer += delta
 	move_timer += delta
-	
+
 	if apple_timer >= apple_spawn_interval:
 		apple_timer = 0.0
 		if apples.size() < max_apples:
 			spawn_apple()
-			
+
 	if bomb_timer >= bomb_spawn_interval:
 		bomb_timer = 0.0
 		if bombs.size() < max_bombs:
@@ -107,7 +110,7 @@ func _process(delta):
 		return
 
 	if attack_active:
-		update_attack()
+		update_attack(delta)
 		queue_redraw()
 		return
 
@@ -120,9 +123,9 @@ func _process(delta):
 		try_start_attack()
 
 	queue_redraw()
-	
-#MOOD SYSTEM YIPPIE
 
+
+#MOOD SYSTEM YIPPIE
 
 func get_health_percent() -> float:
 	var current := float(head_current_health)
@@ -140,76 +143,81 @@ func get_health_percent() -> float:
 
 func update_mood():
 	var hp := get_health_percent()
-	
+
 	if hp < 10.0:
 		current_mood = "FRENZY"
 		invulnerable_to_bombs = true
 		healing_enabled = false
-		
+
 	elif hp <= 25.0:
 		current_mood = "HUNGRY"
 		invulnerable_to_bombs = false
 		healing_enabled = true
-		
+
 	elif hp <= 50.0:
 		current_mood = "FEARFUL"
 		invulnerable_to_bombs = false
 		healing_enabled = true
-		
+
 	else:
 		current_mood = "HUNTING"
 		invulnerable_to_bombs = false
 		healing_enabled = true
-		
-		
+
+
 func get_move_delay() -> float:
 	if current_mood == "FRENZY":
 		return frenzy_move_delay
 
 	return normal_move_delay
-	
-#snek movement 
+
+
+#snek movement
 
 func normal_movement():
 	var direction := choose_direction()
+
 	if direction == Vector2i.ZERO:
 		return
-		
+
 	move_snake(direction)
-	
+
+
 func choose_direction() -> Vector2i:
 	var possible: Array[Vector2i] = []
-	
+
 	for direction in DIRECTIONS:
-		var target : Vector2i = head_position + direction
+		var target: Vector2i = head_position + direction
+
 		if not grid_manager.is_inside_arena(target):
 			continue
-			
+
 		if target in bombs:
 			continue
-			
+
 		if target in body_positions:
 			continue
-			
+
 		possible.append(direction)
-		
+
 	if possible.is_empty():
 		return Vector2i.ZERO
-		
+
 	var target_player = get_nearest_player()
 	var target_position: Vector2i = get_player_tile(target_player)
-	
+
 	if current_mood == "HUNGRY" and not apples.is_empty():
 		var apple_target := get_nearest_position(apples)
 		return get_best_direction(apple_target, possible, false)
-		
+
 	if current_mood == "FEARFUL":
 		return get_best_direction(target_position, possible, true)
-		
+
 	if current_mood == "FRENZY":
 		return get_best_direction(target_position, possible, false)
-		
+
 	return get_best_direction(target_position, possible, false)
+
 
 func get_best_direction(
 	target: Vector2i,
@@ -222,7 +230,7 @@ func get_best_direction(
 	for direction in possible:
 		var next_position := head_position + direction
 		var distance: int = abs(next_position.x - target.x) + abs(next_position.y - target.y)
-		
+
 		if avoid:
 			if distance > best_distance:
 				best_distance = distance
@@ -231,52 +239,72 @@ func get_best_direction(
 			if distance < best_distance:
 				best_distance = distance
 				best_direction = direction
-				
+
 	return best_direction
+
 
 func move_snake(direction: Vector2i):
 	var target := head_position + direction
-	
+
 	if not grid_manager.is_inside_arena(target):
 		return
-		
+
 	if target in body_positions:
 		return
-		
+
 	#are you the coder because you code or do you code because your the coder?
 	if target == get_player_tile(player1):
 		damage_player(player1)
 		return
-		
+
 	if target == get_player_tile(player2):
 		damage_player(player2)
 		return
+
 	#when the snake touches the bombs
 	if target in bombs:
 		consume_bomb(target)
 		return
-		
-	#object tile eating yum yum 
+
+	#object tile eating yum yum
 	if grid_manager.is_tile_occupied(target):
-		if rng.randf() <= 0.10:
+		var object = grid_manager.occupied_tiles[target]
+
+		if object is bool:
+			return
+
+		if rng.randf() <= 0.25:
 			consume_object_tile(target)
 		else:
 			return
+
 	#prev head pos
 	body_positions.push_front(head_position)
-	
+	body_health.push_front(segment_health)
+
 	#move head
 	head_position = target
-	
+
 	#cecj aooke
 	if target in apples:
 		eat_apple(target)
 	else:
 		body_positions.pop_back()
-		
+		body_health.pop_back()
+
 	#body follows
+	check_body_contact()
 	queue_redraw()
-	
+
+
+func check_body_contact():
+	for tile in body_positions:
+		if tile == get_player_tile(player1):
+			damage_player(player1, player_damage, false)
+
+		if tile == get_player_tile(player2):
+			damage_player(player2, player_damage, false)
+
 
 func spawn_apple():
 	var tile := get_random_free_tile()
@@ -292,40 +320,38 @@ func eat_apple(tile: Vector2i):
 	apples_eaten += 1
 
 	# growth spurt
-	var tail_position: Vector2i = body_positions.back() if not body_positions.is_empty() else head_position
-	
-	body_positions.append(tail_position)
 	body_health.append(segment_health)
-	
+
 	#heal spurt
 	if current_mood == "HUNGRY" and healing_enabled:
 		heal_segments()
-		
+
 	# tileshit
 	if apples_eaten >= apples_to_release_tile:
 		apples_eaten = 0
 		release_tile()
-		
-		
+
+
 func heal_segments():
 	for i in range(body_health.size()):
 		body_health[i] = mini(
 			body_health[i] + healing_per_apple,
 			segment_health
 		)
-		
-		
+
+
 func release_tile():
 	if body_positions.is_empty():
 		return
-		
+
 	var tile: Vector2i = body_positions.back()
-	
+
 	body_positions.pop_back()
 	body_health.pop_back()
-	
+
 	if not grid_manager.is_tile_occupied(tile):
 		create_released_tile(tile)
+
 
 #released tileshit
 
@@ -333,108 +359,135 @@ func create_released_tile(tile: Vector2i):
 	var object := Node2D.new()
 	object.position = grid_manager.grid_to_world(tile)
 	object.set_meta("grid_position", tile)
-	
+
 	add_child(object)
-	
+
 	released_tiles.append(tile)
 	grid_manager.occupied_tiles[tile] = object
-	
+
 	#simple apperance
 	var visual := Polygon2D.new()
 	visual.polygon = PackedVector2Array([Vector2(0, 0), Vector2(32, 0), Vector2(32, 32), Vector2(0, 32)])
 	visual.color = Color(0.45, 0.35, 0.25)
 	object.add_child(visual)
-	
+
+
 func consume_object_tile(tile: Vector2i):
 	if not grid_manager.is_tile_occupied(tile):
 		return
-		
+
 	var object = grid_manager.occupied_tiles[tile]
-	
+
 	grid_manager.occupied_tiles.erase(tile)
 	released_tiles.erase(tile)
-	
+
 	if object is Node2D:
 		object.queue_free()
-		
+
+
 #bombs bombs bomb it all until the tung tung falls skibidi skibidi
 
 func spawn_bomb():
 	var tile := get_random_free_tile()
-	
+
 	if tile == Vector2i(-999, -999):
 		return
-		
+
 	bombs.append(tile)
-	
+
+
 func consume_bomb(tile: Vector2i):
 	bombs.erase(tile)
-	
+
 	if invulnerable_to_bombs:
 		return
-		
-	damage_snake_at(tile, bomb_damage)
-	
+
+	damage_tail_segment(bomb_damage)
+
+
+func damage_tail_segment(damage: int):
+	if body_positions.is_empty():
+		return
+
+	var tail_index := body_positions.size() - 1
+
+	body_health[tail_index] -= damage
+
+	if body_health[tail_index] <= 0:
+		body_positions.remove_at(tail_index)
+		body_health.remove_at(tail_index)
+
+
 func damage_snake_at(tile: Vector2i, damage: int):
 	for i in range(body_positions.size()):
 		if body_positions[i] == tile:
 			body_health[i] -= damage
-			
+
 			if body_health[i] <= 0:
 				body_positions.remove_at(i)
 				body_health.remove_at(i)
-				
+
 			return
-			
+
 	if head_position == tile and body_positions.is_empty():
-			head_current_health -= damage
-			if head_current_health <= 0:
-				die()
-			
+		head_current_health -= damage
+
+		if head_current_health <= 0:
+			die()
+
+
 func damage_segment_at(tile: Vector2i, damage: int) -> bool:
 	for i in range(body_positions.size()):
 		if body_positions[i] == tile:
 			body_health[i] -= damage
-			
+
 			if body_health[i] <= 0:
 				body_positions.remove_at(i)
 				body_health.remove_at(i)
-				
+
 			return true
-			
+
 	if head_position == tile:
 		if not body_positions.is_empty():
 			return false
-			
+
 		head_current_health -= damage
+
 		if head_current_health <= 0:
 			head_current_health = 0
 			die()
-			
+
 		return true
-		
+
 	return false
-	
+
+
 func die():
 	print("snake died yo")
 	queue_free()
-	
+
+
 #player touches the snek yay
-func damage_player(player: Node2D):
+
+func damage_player(player: Node2D, damage_amount: int = -1, stun: bool = true):
 	print("Player hit by snake!")
+
+	var actual_damage := player_damage if damage_amount < 0 else damage_amount
 
 	# placeholder
 	if player.has_method("take_damage"):
-		player.take_damage(player_damage)
+		player.take_damage(actual_damage)
 
 	#stun tung tung
-	if player.has_method("apply_stun"):
+	if stun and player.has_method("apply_stun"):
 		player.apply_stun(player_stun_time)
 
 
 func get_player_tile(player: Node2D) -> Vector2i:
-	if player.has_method("get") and player.get("grid_position") != null:
-		return player.grid_position
+	var player_grid_position = player.get("grid_position")
+
+	if player_grid_position != null:
+		return player_grid_position
 
 	return grid_manager.world_to_grid(player.position)
 
@@ -451,37 +504,35 @@ func get_nearest_player() -> Node2D:
 
 	return player2
 
+
 #attack selection yay
 
 func try_start_attack():
 	if current_mood == "FEARFUL":
 		return
-		
+
 	if current_mood == "HUNGRY":
 		return
-		
+
 	if current_mood == "FRENZY":
 		start_trick_dash()
 		return
-		
-	#border braek
-	if get_health_percent() <= border_break_health_percent:
-		if is_at_border():
-			start_border_break()
-			return
-			
+
 	var choice := rng.randi_range(0, 1)
+
 	if choice == 0:
 		start_burrow()
 	else:
 		start_trick_dash()
-		
+
+
 #trick dash
 
 func start_trick_dash():
 	current_attack = "TRICK_DASH"
 	attack_active = true
 	attack_steps_remaining = trick_dash_steps
+	attack_step_timer = 0.0
 
 	var target_player := get_nearest_player()
 	var target := get_player_tile(target_player)
@@ -489,8 +540,15 @@ func start_trick_dash():
 	attack_direction = get_direction_towards(target)
 
 
-func update_attack():
+func update_attack(delta):
 	if current_attack == "TRICK_DASH":
+		attack_step_timer += delta
+
+		if attack_step_timer < get_move_delay():
+			return
+
+		attack_step_timer = 0.0
+
 		if attack_steps_remaining <= 0:
 			end_attack()
 			return
@@ -502,31 +560,31 @@ func update_attack():
 		move_snake(attack_direction)
 		attack_steps_remaining -= 1
 
-	elif current_attack == "BORDER_BREAK":
-		if attack_steps_remaining <= 0:
-			end_attack()
+		if not attack_active:
 			return
 
-		move_snake(attack_direction)
-		attack_steps_remaining -= 1
-		
-		
+		if attack_steps_remaining <= 0:
+			end_attack()
+
+
 func end_attack():
 	current_attack = ""
 	attack_active = false
 	attack_steps_remaining = 0
-	
-	
+	attack_step_timer = 0.0
+
+
 func get_direction_towards(target: Vector2i) -> Vector2i:
 	var difference := target - head_position
-	
+
 	if abs(difference.x) > abs(difference.y):
 		return Vector2i(signi(difference.x), 0)
-		
+
 	if difference.y != 0:
 		return Vector2i(0, signi(difference.y))
-		
+
 	return Vector2i.ZERO
+
 
 #burrow
 
@@ -534,165 +592,104 @@ func start_burrow():
 	current_attack = "BURROW"
 	burrow_active = true
 	burrow_timer = 0.0
-	
+
 	red_tiles.clear()
-	
+
 	var center := get_player_tile(get_nearest_player())
-	
+
 	#random  warning pattern
 	var attempts := 0
-	
+
 	while red_tiles.size() < 8 and attempts < 100:
 		attempts += 1
-		
+
 		var offset := Vector2i(rng.randi_range(-3, 3), rng.randi_range(-3, 3))
 		var tile := center + offset
-		
+
 		if grid_manager.is_inside_arena(tile) and not tile in red_tiles:
 			red_tiles.append(tile)
-			
+
+
 func update_burrow(delta):
 	burrow_timer += delta
-	
+
 	if burrow_timer >= burrow_warning_time:
 		for tile in red_tiles:
 			if tile == get_player_tile(player1):
-				damage_player(player1)
-				
+				damage_player(player1, burrow_damage, false)
+
 			if tile == get_player_tile(player2):
-				damage_player(player2)
-				
+				damage_player(player2, burrow_damage, false)
+
 		red_tiles.clear()
 		burrow_active = false
 		current_attack = ""
 		burrow_timer = 0.0
-			
-#true border break
 
-
-func is_at_border() -> bool:
-	return (
-		head_position.x == 0
-		or head_position.y == 0
-		or head_position.x == grid_manager.arena_width - 1
-		or head_position.y == grid_manager.arena_height - 1
-	)
-
-
-func start_border_break():
-	current_attack = "BORDER_BREAK"
-	attack_active = true
-
-	if head_position.x == 0:
-		attack_direction = Vector2i.LEFT
-	elif head_position.x == grid_manager.arena_width - 1:
-		attack_direction = Vector2i.RIGHT
-	elif head_position.y == 0:
-		attack_direction = Vector2i.UP
-	else:
-		attack_direction = Vector2i.DOWN
-
-	expand_arena(attack_direction)
-
-	attack_steps_remaining = 4
-
-
-func expand_arena(direction: Vector2i):
-	var amount := 4
-
-	var offset := Vector2i.ZERO
-
-	if direction == Vector2i.LEFT:
-		offset = Vector2i(amount, 0)
-		grid_manager.arena_width += amount
-	elif direction == Vector2i.RIGHT:
-		grid_manager.arena_width += amount
-	elif direction == Vector2i.UP:
-		offset = Vector2i(0, amount)
-		grid_manager.arena_height += amount
-	elif direction == Vector2i.DOWN:
-		grid_manager.arena_height += amount
-
-	# Shift everything if expanding left or up
-	if offset != Vector2i.ZERO:
-		head_position += offset
-
-		for i in range(body_positions.size()):
-			body_positions[i] += offset
-
-		for i in range(apples.size()):
-			apples[i] += offset
-
-		for i in range(bombs.size()):
-			bombs[i] += offset
-
-		for i in range(red_tiles.size()):
-			red_tiles[i] += offset
-
-		for i in range(released_tiles.size()):
-			released_tiles[i] += offset
-
-		# Shift registered objects and players
-		var new_occupied := {}
-
-		for tile in grid_manager.occupied_tiles:
-			var new_tile: Vector2i = tile + offset
-			var object = grid_manager.occupied_tiles[tile]
-
-			if object is Node2D:
-				object.position += grid_manager.grid_to_world(offset)
-
-				if object.get("grid_position") != null:
-					object.grid_position = new_tile
-
-			new_occupied[new_tile] = object
-
-		grid_manager.occupied_tiles = new_occupied
-
-		player1.grid_position += offset
-		player2.grid_position += offset
-
-		player1.position += grid_manager.grid_to_world(offset)
-		player2.position += grid_manager.grid_to_world(offset)
-
-	grid_manager.queue_redraw()
-
-	print("ARENA EXPANDED!")
 
 #rtg (random tile gen)
 
 func get_random_free_tile() -> Vector2i:
 	for i in range(100):
 		var tile := Vector2i(
-		rng.randi_range(0, grid_manager.arena_width - 1),
-		rng.randi_range(0, grid_manager.arena_height - 1)
+			rng.randi_range(0, grid_manager.arena_width - 1),
+			rng.randi_range(0, grid_manager.arena_height - 1)
 		)
-		
+
 		if tile == head_position:
 			continue
-			
+
 		if tile in body_positions:
 			continue
-			
+
 		if tile in apples or tile in bombs:
 			continue
-			
+
+		if tile == get_player_tile(player1) or tile == get_player_tile(player2):
+			continue
+
 		if grid_manager.is_tile_occupied(tile):
 			continue
-			
+
 		return tile
-		
-	return Vector2i(-999, 999)
-	
+
+	return Vector2i(-999, -999)
+
+
 func get_nearest_position(positions: Array[Vector2i]) -> Vector2i:
 	var best := positions[0]
 	var best_distance := 999999
-	
+
 	for tile in positions:
 		var distance: int = abs(head_position.x - tile.x) + abs(head_position.y - tile.y)
-		
+
 		if distance < best_distance:
 			best_distance = distance
 			best = tile
-			
+
 	return best
+
+
+func _draw():
+	for tile in apples:
+		var pos = grid_manager.grid_to_world(tile)
+		draw_circle(pos + Vector2(16, 16), 11, Color.GREEN)
+
+	#bomb temp draw
+	for tile in bombs:
+		var pos = grid_manager.grid_to_world(tile)
+		draw_circle(pos + Vector2(16, 16), 11, Color.BLACK)
+
+	#red burrow tiles
+	for tile in red_tiles:
+		var pos = grid_manager.grid_to_world(tile)
+		draw_rect(Rect2(pos, Vector2(32, 32)), Color(1.0, 0.1, 0.1, 0.5))
+
+	#snake body
+	for tile in body_positions:
+		var pos = grid_manager.grid_to_world(tile)
+		draw_rect(Rect2(pos, Vector2(32, 32)), Color.ORANGE)
+
+	#snakey head
+	var head_pos = grid_manager.grid_to_world(head_position)
+	draw_rect(Rect2(head_pos, Vector2(32, 32)), Color.RED)
