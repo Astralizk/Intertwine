@@ -35,3 +35,20 @@ script = ExtResource("4_1bvp3")
 position = Vector2(48, 16)
 
 [node name="SnekBoss" parent="." unique_id=1391690184 instance=ExtResource("6_7mycd")]
+starting_segments = null
+segment_health = null
+head_health = null
+normal_move_delay = null
+frenzy_move_delay = null
+apple_spawn_interval = null
+bomb_spawn_interval = null
+max_apples = null
+max_bombs = null
+apples_to_release_tile = null
+healing_per_apple = null
+player_damage = null
+player_stun_time = null
+bomb_damage = null
+burrow_warning_time = null
+burrow_damage = null
+trick_dash_steps = null

@@ -693,3 +693,49 @@ func _draw():
 	#snakey head
 	var head_pos = grid_manager.grid_to_world(head_position)
 	draw_rect(Rect2(head_pos, Vector2(32, 32)), Color.RED)
+	
+func push_snake(direction: Vector2i) -> bool:
+	if direction == Vector2i.ZERO:
+		return false
+		
+	var new_head := head_position + direction
+	var new_body: Array[Vector2i] = []
+	
+	#movws every segment togethr
+	for tile in body_position:
+		var new_tile := tile + direction
+		
+		if not grid_manager.is_inside_arena(new_tile):
+			return false
+			
+		if new_time == get_player_tile(player1) or new_tile == get_player_tile(player2):
+						return false
+
+		new_body.append(new_tile)
+
+	if not grid_manager.is_inside_arena(new_head):
+		return false
+
+	if new_head == get_player_tile(player1) or new_head == get_player_tile(player2):
+		return false
+
+	#dont push snake into itself
+	if new_head in new_body:
+		return false
+
+	#dont push into objects
+	if new_head in bombs or new_head in apples:
+		return false
+
+	if grid_manager.is_tile_occupied(new_head):
+		return false
+
+	for tile in new_body:
+		if grid_manager.is_tile_occupied(tile):
+			return false
+
+	head_position = new_head
+	body_positions = new_body
+
+	queue_redraw()
+	return true
