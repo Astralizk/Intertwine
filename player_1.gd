@@ -13,6 +13,7 @@ extends CharacterBody2D
 @export var wolfs_smash_cooldown := 5.0
 
 @export var impact_miss_stun_time := 0.5
+@export var max_health := 100
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var windrunner = get_parent().get_node("Player2")
@@ -36,6 +37,8 @@ var impact_charging := false
 var impact_timer := 0.0
 var impact_stunned := false
 var impact_original_speed := repeat_delay
+var health := 100
+var game_over := false
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -287,3 +290,41 @@ func handle_wolfs_smash(delta):
 					print("wolfs smash destroyed crate or smth")
 					
 			wolfs_smash_timer = wolfs_smash_cooldown
+			
+func take_damage(amount: int):
+	if game_over:
+		return
+		
+	health -= amount
+	print("HAMMER HP:", health)
+	
+	if health <= 0:
+		end_run()
+		
+func end_run():
+	if game_over:
+		return
+		
+	game_over = true
+	print('run is over gng')
+	
+	var player1 = get_parent().get_node_or_null("Player1")
+	var player2 = get_parent().get_node_or_null("Player2")
+	var boss = get_parent().get_node_or_null("SnekBoss")
+
+	if player1:
+		player1.set_process(false)
+		player1.set_physics_process(false)
+
+	if player2:
+		player2.set_process(false)
+		player2.set_physics_process(false)
+
+	if boss:
+		boss.queue_free()
+
+	if player1:
+		player1.queue_free()
+
+	if player2:
+		player2.queue_free()

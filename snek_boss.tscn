@@ -1,6 +1,24 @@
 [gd_scene format=3 uid="uid://unw2u61xt375"]
 
 [ext_resource type="Script" uid="uid://isreet7dnqkv" path="res://snek_boss.gd" id="1_j4aqx"]
+[ext_resource type="Texture2D" uid="uid://bd86she0q05di" path="res://assets/sprites/snakehead.png" id="2_kyyni"]
+[ext_resource type="Texture2D" uid="uid://b46n7ylukr2a6" path="res://assets/sprites/snake-segment.png" id="3_r58gv"]
+[ext_resource type="Texture2D" uid="uid://bqy0p7447b0rg" path="res://assets/sprites/snake-tail.png" id="4_j56dl"]
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_kyyni"]
+load_path = "res://.godot/imported/snaketurn.png-d00886b1cd9167badc48243fee1c92fe.ctex"
 
 [node name="SnekBoss" type="Node2D" unique_id=1391690184]
 script = ExtResource("1_j4aqx")
+
+[node name="SnekHead" type="Sprite2D" parent="." unique_id=385653571]
+texture = ExtResource("2_kyyni")
+
+[node name="SnekBody" type="Sprite2D" parent="." unique_id=167338571]
+texture = ExtResource("3_r58gv")
+
+[node name="SnekTail" type="Sprite2D" parent="." unique_id=1862235699]
+texture = ExtResource("4_j56dl")
+
+[node name="SnekBend" type="Sprite2D" parent="." unique_id=1749113063]
+texture = SubResource("CompressedTexture2D_kyyni")

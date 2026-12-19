@@ -3,22 +3,23 @@ extends Node2D
 
 #snek boss settings gng
 @export var starting_segments := 4
-@export var segment_health := 100
-@export var head_health := 300
-@export var normal_move_delay := 0.25
-@export var frenzy_move_delay := 0.07
+@export var segment_health := 200
+@export var head_health := 600
+@export var normal_move_delay := 0.4
+@export var frenzy_move_delay := 0.12
 @export var apple_spawn_interval := 4.0
 @export var bomb_spawn_interval := 6.0
 @export var max_apples := 5
 @export var max_bombs := 4
 @export var apples_to_release_tile := 3
 @export var healing_per_apple := 15
-@export var player_damage := 10
+@export var player_damage := 5
 @export var player_stun_time := 0.5
 @export var bomb_damage := 25
 @export var burrow_warning_time := 1.5
 @export var burrow_damage := 20
 @export var trick_dash_steps := 5
+
 
 const TILE_SIZE := 32
 
@@ -26,6 +27,10 @@ const TILE_SIZE := 32
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var player1 = get_parent().get_node("Player1")
 @onready var player2 = get_parent().get_node("Player2")
+@onready var snekhead: Sprite2D = $SnekHead
+@onready var snekbody: Sprite2D = $SnekBody
+@onready var snektail: Sprite2D = $SnekTail
+@onready var snekbend: Sprite2D = $SnekBend
 
 #snake data
 
@@ -65,12 +70,15 @@ var rng := RandomNumberGenerator.new()
 
 const DIRECTIONS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
+var generated_body_sprites: Array[Sprite2D] = []
+var generated_bend_sprites: Array[Sprite2D] = []
+
 #initizalition this is the worst thing ever i hate this bsos FUFCK THIS THING
 
 func _ready():
 	rng.randomize()
 	head_current_health = head_health
-
+	snekbend.visible = false
 	head_position = Vector2i(grid_manager.arena_width / 2, grid_manager.arena_height / 2)
 
 	for i in range(starting_segments):
@@ -83,7 +91,7 @@ func _ready():
 	for i in range(2):
 		spawn_bomb()
 
-	queue_redraw()
+	update_snake_sprites()
 
 
 func _process(delta):
@@ -106,12 +114,12 @@ func _process(delta):
 
 	if burrow_active:
 		update_burrow(delta)
-		queue_redraw()
+		update_snake_sprites()
 		return
 
 	if attack_active:
 		update_attack(delta)
-		queue_redraw()
+		update_snake_sprites()
 		return
 
 	if move_timer >= get_move_delay():
@@ -122,7 +130,7 @@ func _process(delta):
 		attack_timer = 0.0
 		try_start_attack()
 
-	queue_redraw()
+	update_snake_sprites()
 
 
 #MOOD SYSTEM YIPPIE
@@ -294,7 +302,7 @@ func move_snake(direction: Vector2i):
 
 	#body follows
 	check_body_contact()
-	queue_redraw()
+	update_snake_sprites()
 
 
 func check_body_contact():
@@ -669,73 +677,89 @@ func get_nearest_position(positions: Array[Vector2i]) -> Vector2i:
 
 	return best
 
-
-func _draw():
-	for tile in apples:
-		var pos = grid_manager.grid_to_world(tile)
-		draw_circle(pos + Vector2(16, 16), 11, Color.GREEN)
-
-	#bomb temp draw
-	for tile in bombs:
-		var pos = grid_manager.grid_to_world(tile)
-		draw_circle(pos + Vector2(16, 16), 11, Color.BLACK)
-
-	#red burrow tiles
-	for tile in red_tiles:
-		var pos = grid_manager.grid_to_world(tile)
-		draw_rect(Rect2(pos, Vector2(32, 32)), Color(1.0, 0.1, 0.1, 0.5))
-
-	#snake body
-	for tile in body_positions:
-		var pos = grid_manager.grid_to_world(tile)
-		draw_rect(Rect2(pos, Vector2(32, 32)), Color.ORANGE)
-
-	#snakey head
-	var head_pos = grid_manager.grid_to_world(head_position)
-	draw_rect(Rect2(head_pos, Vector2(32, 32)), Color.RED)
+func create_snake_sprite(texture: Texture2D) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = texture
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(sprite)
+	return sprite
 	
-func push_snake(direction: Vector2i) -> bool:
-	if direction == Vector2i.ZERO:
-		return false
-		
-	var new_head := head_position + direction
-	var new_body: Array[Vector2i] = []
+func update_snake_sprites():
+	var body_count := maxi(body_positions.size() - 1, 0)
+
+	while generated_body_sprites.size() < body_count:
+		var sprite := Sprite2D.new()
+		sprite.texture = snekbody.texture
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(sprite)
+		generated_body_sprites.append(sprite)
+
+	while generated_body_sprites.size() > body_count:
+		generated_body_sprites.pop_back().queue_free()
 	
-	#movws every segment togethr
-	for tile in body_position:
-		var new_tile := tile + direction
+	while generated_bend_sprites.size() < body_count:
+		var sprite := Sprite2D.new()
+		sprite.texture = snekbend.texture
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(sprite)
+		generated_bend_sprites.append(sprite)
+
+	while generated_bend_sprites.size() > body_count:
+		generated_bend_sprites.pop_back().queue_free()
+	
+	snekbody.visible = false
+	snektail.visible = false
+	
+	for sprite in generated_body_sprites:
+		sprite.visible = false
 		
-		if not grid_manager.is_inside_arena(new_tile):
-			return false
-			
-		if new_time == get_player_tile(player1) or new_tile == get_player_tile(player2):
-						return false
+	for sprite in generated_bend_sprites:
+		sprite.visible = false
+	
+	# head
+	snekhead.position = grid_manager.grid_to_world(head_position) + Vector2(16, 16)
 
-		new_body.append(new_tile)
+	if not body_positions.is_empty():
+		var direction := Vector2(head_position - body_positions[0])
+		snekhead.rotation = direction.angle() - PI
+		snekhead.flip_v = direction.x > 0
 
-	if not grid_manager.is_inside_arena(new_head):
-		return false
+	# body
+		# body
+	for i in range(body_positions.size()):
+		var is_tail := i == body_positions.size() - 1
+		var is_bend := false
+		var previous := Vector2i.ZERO
+		var next := Vector2i.ZERO
+		if i == 0:
+				previous = head_position - body_positions[i]
+		else:
+				previous = body_positions[i - 1] - body_positions[i]
+		if not is_tail:
+			next = body_positions[i + 1] - body_positions[i]
+			is_bend = previous != -next
 
-	if new_head == get_player_tile(player1) or new_head == get_player_tile(player2):
-		return false
+		var sprite: Sprite2D
 
-	#dont push snake into itself
-	if new_head in new_body:
-		return false
+		if is_tail:
+			sprite = snektail
+		elif is_bend:
+			sprite = generated_bend_sprites[i]
+		else:
+			sprite = generated_body_sprites[i]
 
-	#dont push into objects
-	if new_head in bombs or new_head in apples:
-		return false
+		sprite.visible = true
+		sprite.position = grid_manager.grid_to_world(body_positions[i]) + Vector2(16, 16)
 
-	if grid_manager.is_tile_occupied(new_head):
-		return false
-
-	for tile in new_body:
-		if grid_manager.is_tile_occupied(tile):
-			return false
-
-	head_position = new_head
-	body_positions = new_body
-
-	queue_redraw()
-	return true
+		if is_bend:
+			if (previous == Vector2i.DOWN and next == Vector2i.LEFT) or (previous == Vector2i.LEFT and next == Vector2i.DOWN):
+				sprite.rotation = 0.0
+			elif (previous == Vector2i.LEFT and next == Vector2i.UP) or (previous == Vector2i.UP and next == Vector2i.LEFT):
+				sprite.rotation = PI / 2
+			elif (previous == Vector2i.UP and next == Vector2i.RIGHT) or (previous == Vector2i.RIGHT and next == Vector2i.UP):
+				sprite.rotation = PI
+			else:
+				sprite.rotation = -PI / 2
+		else:
+			var direction := Vector2(previous)
+			sprite.rotation = direction.angle() - PI

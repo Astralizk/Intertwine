@@ -8,9 +8,12 @@ extends CharacterBody2D
 @export var wind_cooldown := 0.3
 @export var cloak_cooldown := 2.0
 @export var curse_max_range := 7
+@export var max_health := 100
+
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var snake_boss = get_parent().get_node_or_null("SnekBoss")
+
 
 var grid_position: Vector2i
 var is_moving := false
@@ -20,6 +23,8 @@ var facing_direction := Vector2i.DOWN
 var wind_cooldowns := {}
 var aerial_tiles: Dictionary = {}
 var curse_path: Array[Vector2i] = []
+var health := 100
+var game_over := false
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -102,6 +107,7 @@ func push_snake(direction: Vector2i):
 
 	return snake_boss.push_snake(direction)
 
+
 func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 	var destination := tile + direction
 
@@ -110,6 +116,30 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 
 	if grid_manager.is_tile_occupied(destination):
 		return false
+
+	if snake_boss != null and is_instance_valid(snake_boss):
+		if destination == snake_boss.head_position:
+			return false
+		if destination in snake_boss.body_positions:
+			return false
+		if destination in snake_boss.apples or destination in snake_boss.bombs:
+			return false
+		if destination in snake_boss.released_tiles:
+			return false
+
+		# Move apples.
+		var apple_index = snake_boss.apples.find(tile)
+		if apple_index != -1:
+			snake_boss.apples[apple_index] = destination
+			snake_boss.queue_redraw()
+			return true
+
+		# Move bombs.
+	for i in range(snake_boss.bombs.size()):
+		if snake_boss.bombs[i] == tile:
+			snake_boss.bombs[i] = destination
+			snake_boss.queue_redraw()
+			return true
 
 	if not grid_manager.is_tile_occupied(tile):
 		return false
@@ -122,27 +152,38 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 	grid_manager.occupied_tiles.erase(tile)
 	grid_manager.occupied_tiles[destination] = object
 
-	object.grid_position = destination
+	# Released snake tiles use metadata instead of grid_position.
+	if object.has_meta("grid_position"):
+		object.set_meta("grid_position", destination)
+	else:
+		for property in object.get_property_list():
+			if property.name == "grid_position":
+				object.set("grid_position", destination)
+				break
 
-	var tween := create_tween()
-	tween.tween_property(object, "position", grid_manager.grid_to_world(destination), 0.12)
+	if snake_boss != null and is_instance_valid(snake_boss):
+		var released_index = snake_boss.released_tiles.find(tile)
+		if released_index != -1:
+			snake_boss.released_tiles[released_index] = destination
+
+	if object is Node2D:
+		var tween := create_tween()
+		tween.tween_property(object, "position", grid_manager.grid_to_world(destination), 0.12)
 
 	return true
+
 
 #tecmove
 func tectonic_movement():
 	var target := get_front_tile()
-	var destination := target + facing_direction
 
 	if snake_boss != null and is_instance_valid(snake_boss):
 		if snake_boss.head_position == target:
 			push_snake(facing_direction)
 			return
 
-	if not grid_manager.is_tile_occupied(target):
-		return
-
 	move_object(target, facing_direction)
+
 
 #updraft
 func aerial_draft():
@@ -165,6 +206,7 @@ func aerial_draft():
 
 	print("aerotile created: ", target)
 
+
 #windmadsterds cloak
 func windmasters_cloak():
 	var destination := grid_position
@@ -183,14 +225,13 @@ func windmasters_cloak():
 	if destination == grid_position:
 		return
 
-	var old_tile := grid_position
-
-	grid_manager.occupied_tiles.erase(old_tile)
+	grid_manager.occupied_tiles.erase(grid_position)
 	grid_manager.occupied_tiles[destination] = true
 	grid_position = destination
 
 	var tween := create_tween()
 	tween.tween_property(self, "position", grid_manager.grid_to_world(destination), 0.15)
+
 
 #lord in yellows wind
 func lords_wind():
@@ -209,6 +250,7 @@ func lords_wind():
 			continue
 
 		move_object(target, facing_direction)
+
 
 #BREEZE CYRSE
 func breezes_curse():
@@ -233,9 +275,20 @@ func breezes_curse():
 		var distance: int = abs(snake_head.x - grid_position.x) + abs(snake_head.y - grid_position.y)
 
 		if distance <= curse_max_range:
-			var pull_direction := -facing_direction
-
-			if snake_head + pull_direction == grid_position:
-				return
-
-			push_snake(pull_direction)
+			push_snake(-facing_direction)
+			
+			
+#damage taking
+func take_damage(amount: int):
+	if game_over:
+		return
+		
+	health -= amount
+	print("WINDRUNNER HP:", health)
+	
+	if health <= 0:
+		var hammer = get_parent().get_node_or_null("Player1")
+		if hammer and hammer.has_method("end_run"):
+			hammer.end_run()
+		else:
+			queue_free
