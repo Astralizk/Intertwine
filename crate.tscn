@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cr2rjp0ctds5t"]
 
 [ext_resource type="PackedScene" uid="uid://bsn84gpd5f2h3" path="res://grid_object.tscn" id="1_uep05"]
+[ext_resource type="Texture2D" uid="uid://crmi3hpncu2kn" path="res://icon.svg" id="2_mo0jf"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_p1os7"]
 size = Vector2(32, 32)
@@ -8,8 +9,12 @@ size = Vector2(32, 32)
 [node name="Crate" unique_id=1521908688 instance=ExtResource("1_uep05")]
 
 [node name="Sprite2D" type="Sprite2D" parent="." index="0" unique_id=60183213]
+position = Vector2(15.999999, 15.999999)
+scale = Vector2(0.24609378, 0.25390625)
+texture = ExtResource("2_mo0jf")
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." index="1" unique_id=1228929971]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." index="2" unique_id=1304001804]
+position = Vector2(16, 16)
 shape = SubResource("RectangleShape2D_p1os7")

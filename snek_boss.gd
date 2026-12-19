@@ -315,6 +315,7 @@ func check_body_contact():
 		if tile == get_player_tile(player2):
 			damage_player(player2, player_damage, false)
 
+
 func push_snake(direction: Vector2i) -> bool:
 	if direction == Vector2i.ZERO:
 		return false
@@ -346,6 +347,8 @@ func push_snake(direction: Vector2i) -> bool:
 	
 	update_snake_sprites()
 	return true
+
+
 func spawn_apple():
 	var tile := get_random_free_tile()
 
@@ -379,6 +382,8 @@ func heal_segments():
 			segment_health
 		)
 
+	update_snake_sprites()
+
 
 func release_tile():
 	if body_positions.is_empty():
@@ -391,6 +396,8 @@ func release_tile():
 
 	if not grid_manager.is_tile_occupied(tile):
 		create_released_tile(tile)
+
+	update_snake_sprites()
 
 
 #released tileshit
@@ -444,28 +451,38 @@ func consume_bomb(tile: Vector2i):
 
 	damage_tail_segment(bomb_damage)
 
+
 func consume_bomb_at(tile: Vector2i):
+	print("BOMB HIT: ", tile)
+	print("BODY: ", body_positions)
 	bombs.erase(tile)
 	
 	if invulnerable_to_bombs:
+		print("BOSS IS BOMB INVULNERABLE")
 		return
 		
 	for i in range(body_positions.size()):
 		if body_positions[i] == tile:
 			body_health[i] -= bomb_damage
+			update_snake_sprites()
+			print("SEGMENT HP: ", body_health[i])
 			
 			if body_health[i] <= 0:
 				body_positions.remove_at(i)
 				body_health.remove_at(i)
+				update_snake_sprites()
 				
 			return
 			
 		if head_position == tile and body_positions.is_empty():
 			head_current_health -= bomb_damage
+			update_snake_sprites()
+			print("HEAD HP: ", head_current_health)
 			
 			if head_current_health <= 0:
 				die()
-				
+
+
 func damage_tail_segment(damage: int):
 	if body_positions.is_empty():
 		return
@@ -473,25 +490,32 @@ func damage_tail_segment(damage: int):
 	var tail_index := body_positions.size() - 1
 
 	body_health[tail_index] -= damage
+	update_snake_sprites()
 
 	if body_health[tail_index] <= 0:
 		body_positions.remove_at(tail_index)
 		body_health.remove_at(tail_index)
+		update_snake_sprites()
 
 
 func damage_snake_at(tile: Vector2i, damage: int):
 	for i in range(body_positions.size()):
 		if body_positions[i] == tile:
 			body_health[i] -= damage
+			update_snake_sprites()
+			print("snake segment got hit.. hp left: ", body_health[i])
 
 			if body_health[i] <= 0:
 				body_positions.remove_at(i)
 				body_health.remove_at(i)
+				update_snake_sprites()
 
 			return
 
 	if head_position == tile and body_positions.is_empty():
 		head_current_health -= damage
+		update_snake_sprites()
+		print("heh... snake head hit.. heh... hp left: ", head_current_health)
 
 		if head_current_health <= 0:
 			die()
@@ -501,10 +525,12 @@ func damage_segment_at(tile: Vector2i, damage: int) -> bool:
 	for i in range(body_positions.size()):
 		if body_positions[i] == tile:
 			body_health[i] -= damage
+			update_snake_sprites()
 
 			if body_health[i] <= 0:
 				body_positions.remove_at(i)
 				body_health.remove_at(i)
+				update_snake_sprites()
 
 			return true
 
@@ -513,6 +539,7 @@ func damage_segment_at(tile: Vector2i, damage: int) -> bool:
 			return false
 
 		head_current_health -= damage
+		update_snake_sprites()
 
 		if head_current_health <= 0:
 			head_current_health = 0
@@ -730,13 +757,15 @@ func get_nearest_position(positions: Array[Vector2i]) -> Vector2i:
 
 	return best
 
+
 func create_snake_sprite(texture: Texture2D) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(sprite)
 	return sprite
-	
+
+
 func update_snake_sprites():
 	var body_count := maxi(body_positions.size() - 1, 0)
 
@@ -818,7 +847,16 @@ func update_snake_sprites():
 			sprite.rotation = direction.angle() - PI
 			
 	queue_redraw()
-			
+
+
+func draw_health_bar(tile: Vector2i, current_hp: int, max_hp: int):
+	var bar_pos: Vector2 = grid_manager.grid_to_world(tile) + Vector2(4, 2)
+	var bar_size := Vector2(24, 2)
+	var ratio := clampf(float(current_hp) / float(max_hp), 0.0, 1.0)
+	
+	draw_rect(Rect2(bar_pos, bar_size), Color.DARK_RED)
+	draw_rect(Rect2(bar_pos, Vector2(bar_size.x * ratio, bar_size.y)), Color.LIME_GREEN)
+	
 func _draw():
 	for tile in apples:
 		draw_texture(apple_texture, grid_manager.grid_to_world(tile))
@@ -826,4 +864,9 @@ func _draw():
 	for tile in bombs: 
 		draw_texture(bomb_texture, grid_manager.grid_to_world(tile))
 		
-		
+		# head health
+	draw_health_bar(head_position, head_current_health, head_health)
+
+	# individual segment health
+	for i in range(body_positions.size()):
+		draw_health_bar(body_positions[i], body_health[i], segment_health)

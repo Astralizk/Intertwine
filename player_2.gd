@@ -27,6 +27,10 @@ var curse_path: Array[Vector2i] = []
 var health := 100
 var game_over := false
 
+var aiming := false
+var aim_direction := Vector2i.DOWN
+var selected_ability := 0
+
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
 	position = grid_manager.grid_to_world(grid_position)
@@ -45,6 +49,11 @@ func get_input_direction() -> Vector2i:
 	return direction
 
 func _process(delta):
+	
+	if handle_aiming():
+		update_sprite(Vector2i.ZERO)
+		return
+		
 	var direction := get_input_direction()
 	if direction != last_direction:
 		move_timer = 0.0
@@ -53,6 +62,8 @@ func _process(delta):
 	if direction != Vector2i.ZERO:
 		facing_direction = direction
 		update_sprite(direction)
+	else:
+		update_sprite(Vector2i.ZERO)
 
 	if is_moving:
 		return
@@ -86,19 +97,26 @@ func move_to_tile(direction: Vector2i):
 
 func handle_wind_abilities():
 	if Input.is_action_just_pressed("WIND 1"):
-		tectonic_movement()
+		start_aiming(1)
 
 	if Input.is_action_just_pressed("WIND 2"):
-		aerial_draft()
+		start_aiming(2)
 
 	if Input.is_action_just_pressed("WIND 3"):
-		windmasters_cloak()
+		start_aiming(3)
 
 	if Input.is_action_just_pressed("WIND 4"):
-		lords_wind()
+		start_aiming(4)
 
 	if Input.is_action_just_pressed("WIND 5"):
-		breezes_curse()
+		start_aiming(5)
+		
+func start_aiming(ability: int):
+	if not aiming:
+		aim_direction = facing_direction
+	selected_ability = ability
+	aiming = true
+	queue_redraw()
 
 func get_front_tile() -> Vector2i:
 	return grid_position + facing_direction
@@ -148,6 +166,7 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 	
 	#bomb hit snake yay
 		if destination == snake_boss.head_position or destination in snake_boss.body_positions:
+			snake_boss.bombs.erase(tile)
 			snake_boss.consume_bomb_at(destination)
 			snake_boss.queue_redraw()
 			return true
@@ -167,6 +186,35 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 		return false
 
 	var object = grid_manager.occupied_tiles[tile]
+	
+	#player pushing
+	var player1 = get_parent().get_node_or_null("Player1")
+	var player2 = get_parent().get_node_or_null("Player2")
+	var pushed_player: Node2D = null
+
+	if player1 != null and player1 != self and player1.grid_position == tile:
+		pushed_player = player1
+	elif player2 != null and player2 != self and player2.grid_position == tile:
+		pushed_player = player2
+
+	if pushed_player != null:
+		if pushed_player.is_moving:
+			return false
+
+		if grid_manager.is_tile_occupied(destination):
+			return false
+
+		if snake_boss != null and is_instance_valid(snake_boss):
+			if destination == snake_boss.head_position or destination in snake_boss.body_positions:
+				return false
+
+		grid_manager.occupied_tiles.erase(tile)
+		grid_manager.occupied_tiles[destination] = true
+		pushed_player.grid_position = destination
+
+		var tween: Tween = pushed_player.create_tween()
+		tween.tween_property(pushed_player, "position", grid_manager.grid_to_world(destination), 0.12)
+		return true
 
 	if object is bool or object == self:
 		return false
@@ -227,8 +275,6 @@ func aerial_draft():
 	object.position.y -= 48
 
 	print("aerotile created: ", target)
-
-
 #windmadsterds cloak
 func windmasters_cloak():
 	var destination := grid_position
@@ -313,7 +359,7 @@ func take_damage(amount: int):
 		if hammer and hammer.has_method("end_run"):
 			hammer.end_run()
 		else:
-			queue_free
+			queue_free()
 
 func update_sprite(direction: Vector2i):
 	if direction == Vector2i.ZERO:
@@ -342,3 +388,67 @@ func update_sprite(direction: Vector2i):
 		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
 			player_sprite.play("walk_down")
 		player_sprite.flip_h = true
+		
+func handle_aiming() -> bool:
+	if not aiming:
+		return false
+	for i in range(1, 6):
+		var action = "WIND " + str(i)
+		
+		if Input.is_action_just_pressed(action):
+			if selected_ability == i:
+				facing_direction = aim_direction
+				aiming = false
+				confirm_aim()
+			else:
+				selected_ability = i
+				
+			queue_redraw()
+			return true
+		
+	if not aiming:
+		return false
+		
+	var up_action = "P1 UP" if player_number == 1 else "P2 UP"
+	var down_action = "P1 DOWN" if player_number == 1 else "P2 DOWN"
+	var left_action = "P1 LEFT" if player_number == 1 else "P2 LEFT"
+	var right_action = "P1 RIGHT" if player_number == 1 else "P2 RIGHT"
+	
+	if Input.is_action_just_pressed(up_action):
+		aim_direction = Vector2i.UP
+	elif Input.is_action_just_pressed(down_action):
+		aim_direction = Vector2i.DOWN
+	elif Input.is_action_just_pressed(left_action):
+		aim_direction = Vector2i.LEFT
+	elif Input.is_action_just_pressed(right_action):
+		aim_direction = Vector2i.RIGHT
+		
+	if Input.is_action_just_pressed("ui_cancel"):
+		aiming = false
+		
+	queue_redraw()
+	return true
+	
+func confirm_aim():
+	match selected_ability:
+		1:
+			tectonic_movement()
+		2:
+			aerial_draft()
+		3:
+			windmasters_cloak()
+		4:
+			lords_wind()
+		5:
+			breezes_curse()
+		
+	selected_ability = 0
+			
+func _draw():
+	if not aiming:
+		return
+		
+	var size = grid_manager.tile_size
+	var offset = Vector2(aim_direction.x, aim_direction.y) * size  + Vector2(size / 2.0, size / 2.0)
+		
+	draw_rect(Rect2(offset - Vector2(size / 2, size / 2), Vector2(size, size)), Color.CYAN, false, 3.0)
