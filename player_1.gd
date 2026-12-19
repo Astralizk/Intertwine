@@ -17,6 +17,7 @@ extends CharacterBody2D
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var windrunner = get_parent().get_node("Player2")
+@onready var player_sprite: AnimatedSprite2D = $PlayerSprite
 @onready var snake_boss = get_parent().get_node_or_null("SnekBoss")
 
 var grid_position: Vector2i
@@ -39,6 +40,9 @@ var impact_stunned := false
 var impact_original_speed := repeat_delay
 var health := 100
 var game_over := false
+
+var idle_up = preload("res://assets/sprites/hammer/truehammer.png")
+var idle_down = preload("res://assets/sprites/hammer/hammernormal.png")
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -78,6 +82,7 @@ func _process(delta):
 		last_direction = direction
 	if direction != Vector2i.ZERO:
 		facing_direction = direction
+	update_sprite(direction)
 		
 		
 	if is_moving:
@@ -328,3 +333,47 @@ func end_run():
 
 	if player2:
 		player2.queue_free()
+		
+func update_sprite(direction: Vector2i):
+	if direction == Vector2i.ZERO:
+		player_sprite.flip_v = false
+		player_sprite.flip_h = facing_direction == Vector2i.LEFT
+		
+		if facing_direction == Vector2i.UP:
+			player_sprite.play("idle_up")
+		else:
+			player_sprite.play("idle_down")
+		return
+	
+		if facing_direction == Vector2i.UP:
+			player_sprite.texture = idle_up
+		elif facing_direction == Vector2i.DOWN:
+			player_sprite.texture = idle_down
+		elif facing_direction == Vector2i.LEFT:
+			player_sprite.texture = idle_down
+			player_sprite.flip_h = true
+		elif facing_direction == Vector2i.RIGHT:
+			player_sprite.texture = idle_down
+			player_sprite.flip_h = false
+		
+		player_sprite.flip_v = false
+		return
+	
+	player_sprite.flip_v = false
+	if direction == Vector2i.UP:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_v = true
+		player_sprite.flip_h = false
+	elif direction == Vector2i.DOWN:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_h = false
+	elif direction == Vector2i.RIGHT:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_h = false
+	elif direction == Vector2i.LEFT:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_h = true
