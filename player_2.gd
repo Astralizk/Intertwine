@@ -13,6 +13,7 @@ extends CharacterBody2D
 
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var snake_boss = get_parent().get_node_or_null("SnekBoss")
+@onready var player_sprite: AnimatedSprite2D = $PlayerSprite
 
 
 var grid_position: Vector2i
@@ -51,6 +52,7 @@ func _process(delta):
 
 	if direction != Vector2i.ZERO:
 		facing_direction = direction
+		update_sprite(direction)
 
 	if is_moving:
 		return
@@ -115,9 +117,14 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 		return false
 
 	if grid_manager.is_tile_occupied(destination):
-		return false
+		if snake_boss == null or not is_instance_valid(snake_boss):
+			return false
 
-	if snake_boss != null and is_instance_valid(snake_boss):
+		if destination not in snake_boss.body_positions and destination != snake_boss.head_position:
+			return false
+		# Move apples.
+	var apple_index = snake_boss.apples.find(tile)
+	if apple_index != -1:
 		if destination == snake_boss.head_position:
 			return false
 		if destination in snake_boss.body_positions:
@@ -126,21 +133,36 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 			return false
 		if destination in snake_boss.released_tiles:
 			return false
-
-		# Move apples.
-		var apple_index = snake_boss.apples.find(tile)
-		if apple_index != -1:
-			snake_boss.apples[apple_index] = destination
-			snake_boss.queue_redraw()
-			return true
+			
+		snake_boss.apples[apple_index] = destination
+		snake_boss.queue_redraw()
+		return true
 
 		# Move bombs.
-	for i in range(snake_boss.bombs.size()):
-		if snake_boss.bombs[i] == tile:
-			snake_boss.bombs[i] = destination
+	var bomb_index = snake_boss.bombs.find(tile)
+	if bomb_index != -1:
+		if destination in snake_boss.apples or destination in snake_boss.bombs:
+			return false
+		if destination in snake_boss.released_tiles:
+			return false
+	
+	#bomb hit snake yay
+		if destination == snake_boss.head_position or destination in snake_boss.body_positions:
+			snake_boss.consume_bomb_at(destination)
 			snake_boss.queue_redraw()
 			return true
-
+		
+		snake_boss.bombs[bomb_index] = destination
+		snake_boss.queue_redraw()
+		return true
+	
+	#noticing
+	if destination == snake_boss.head_position:
+		return false
+		
+	if destination in snake_boss.body_positions:
+		return false
+		
 	if not grid_manager.is_tile_occupied(tile):
 		return false
 
@@ -152,7 +174,7 @@ func move_object(tile: Vector2i, direction: Vector2i) -> bool:
 	grid_manager.occupied_tiles.erase(tile)
 	grid_manager.occupied_tiles[destination] = object
 
-	# Released snake tiles use metadata instead of grid_position.
+	#meta > grid
 	if object.has_meta("grid_position"):
 		object.set_meta("grid_position", destination)
 	else:
@@ -292,3 +314,31 @@ func take_damage(amount: int):
 			hammer.end_run()
 		else:
 			queue_free
+
+func update_sprite(direction: Vector2i):
+	if direction == Vector2i.ZERO:
+		player_sprite.flip_v = false
+		player_sprite.flip_h = facing_direction == Vector2i.LEFT
+		
+		if facing_direction == Vector2i.UP:
+			player_sprite.play("idle_up")
+		else:
+			player_sprite.play("idle_down")
+		return
+
+	if direction == Vector2i.UP:
+		player_sprite.play("walk_up")
+		player_sprite.flip_v = false
+		player_sprite.flip_h = false
+	elif direction == Vector2i.DOWN:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_h = false
+	elif direction == Vector2i.RIGHT:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_h = false
+	elif direction == Vector2i.LEFT:
+		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
+			player_sprite.play("walk_down")
+		player_sprite.flip_h = true

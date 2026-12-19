@@ -1,6 +1,6 @@
 extends Node2D
-@export var arena_width := 20
-@export var arena_height := 15
+@export var arena_width := 32
+@export var arena_height := 20
 
 @export var show_grid := true
 

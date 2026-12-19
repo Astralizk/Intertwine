@@ -41,8 +41,6 @@ var impact_original_speed := repeat_delay
 var health := 100
 var game_over := false
 
-var idle_up = preload("res://assets/sprites/hammer/truehammer.png")
-var idle_down = preload("res://assets/sprites/hammer/hammernormal.png")
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
@@ -344,26 +342,10 @@ func update_sprite(direction: Vector2i):
 		else:
 			player_sprite.play("idle_down")
 		return
-	
-		if facing_direction == Vector2i.UP:
-			player_sprite.texture = idle_up
-		elif facing_direction == Vector2i.DOWN:
-			player_sprite.texture = idle_down
-		elif facing_direction == Vector2i.LEFT:
-			player_sprite.texture = idle_down
-			player_sprite.flip_h = true
-		elif facing_direction == Vector2i.RIGHT:
-			player_sprite.texture = idle_down
-			player_sprite.flip_h = false
-		
-		player_sprite.flip_v = false
-		return
-	
-	player_sprite.flip_v = false
+
 	if direction == Vector2i.UP:
-		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():
-			player_sprite.play("walk_down")
-		player_sprite.flip_v = true
+		player_sprite.play("walk_up")
+		player_sprite.flip_v = false
 		player_sprite.flip_h = false
 	elif direction == Vector2i.DOWN:
 		if player_sprite.animation != "walk_down" or not player_sprite.is_playing():

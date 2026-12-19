@@ -31,6 +31,8 @@ const TILE_SIZE := 32
 @onready var snekbody: Sprite2D = $SnekBody
 @onready var snektail: Sprite2D = $SnekTail
 @onready var snekbend: Sprite2D = $SnekBend
+@onready var apple_texture: Texture2D = preload("res://assets/sprites/items/appleforme.png")
+@onready var bomb_texture: Texture2D = preload("res://assets/sprites/items/bomb.png")
 
 #snake data
 
@@ -313,7 +315,37 @@ func check_body_contact():
 		if tile == get_player_tile(player2):
 			damage_player(player2, player_damage, false)
 
-
+func push_snake(direction: Vector2i) -> bool:
+	if direction == Vector2i.ZERO:
+		return false
+		
+	var target := head_position + direction
+	
+	if not grid_manager.is_inside_arena(target):
+		return false
+		
+	if target in body_positions:
+		return false
+		
+	if target in bombs:
+		return false
+		
+	if target == get_player_tile(player1) or target == get_player_tile(player2):
+		return false
+		
+	if grid_manager.is_tile_occupied(target):
+		return false
+		
+	body_positions.push_front(head_position)
+	body_health.push_front(segment_health)
+	
+	head_position = target
+	
+	body_positions.pop_back()
+	body_health.pop_back()
+	
+	update_snake_sprites()
+	return true
 func spawn_apple():
 	var tile := get_random_free_tile()
 
@@ -412,7 +444,28 @@ func consume_bomb(tile: Vector2i):
 
 	damage_tail_segment(bomb_damage)
 
-
+func consume_bomb_at(tile: Vector2i):
+	bombs.erase(tile)
+	
+	if invulnerable_to_bombs:
+		return
+		
+	for i in range(body_positions.size()):
+		if body_positions[i] == tile:
+			body_health[i] -= bomb_damage
+			
+			if body_health[i] <= 0:
+				body_positions.remove_at(i)
+				body_health.remove_at(i)
+				
+			return
+			
+		if head_position == tile and body_positions.is_empty():
+			head_current_health -= bomb_damage
+			
+			if head_current_health <= 0:
+				die()
+				
 func damage_tail_segment(damage: int):
 	if body_positions.is_empty():
 		return
@@ -763,3 +816,14 @@ func update_snake_sprites():
 		else:
 			var direction := Vector2(previous)
 			sprite.rotation = direction.angle() - PI
+			
+	queue_redraw()
+			
+func _draw():
+	for tile in apples:
+		draw_texture(apple_texture, grid_manager.grid_to_world(tile))
+		
+	for tile in bombs: 
+		draw_texture(bomb_texture, grid_manager.grid_to_world(tile))
+		
+		
