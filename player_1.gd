@@ -19,6 +19,7 @@ extends CharacterBody2D
 @onready var grid_manager = get_parent().get_node("GridManager")
 @onready var windrunner = get_parent().get_node("Player2")
 @onready var player_sprite: AnimatedSprite2D = $PlayerSprite
+@onready var hammer_attack: Sprite2D = $HammerAttack
 @onready var snake_boss = get_parent().get_node_or_null("SnekBoss")
 
 var grid_position: Vector2i
@@ -53,11 +54,20 @@ var selected_ability := 0
 var charge_visual_active := false
 var charge_ability := 0
 
+# Hammer attack tween
+var hammer_tween: Tween
+var hammer_rest_position: Vector2
+var hammer_rest_rotation: float
+
 
 func _ready():
 	grid_position = grid_manager.world_to_grid(position)
 	position = grid_manager.grid_to_world(grid_position)
 	grid_manager.register_player(self, grid_position)
+
+	hammer_rest_position = hammer_attack.position
+	hammer_rest_rotation = hammer_attack.rotation
+	hammer_attack.visible = false
 
 
 func hit_snake(tile: Vector2i, damage: int) -> bool:
@@ -65,7 +75,7 @@ func hit_snake(tile: Vector2i, damage: int) -> bool:
 	if snake_boss == null or not is_instance_valid(snake_boss):
 		print("wtf???? no snake???")
 		return false
-	
+
 	var result = snake_boss.damage_segment_at(tile, damage)
 	print("yayyyy snake hit result: ", result)
 	return result
@@ -154,6 +164,51 @@ func move_to_tile(direction: Vector2i):
 	grid_position = target_tile
 	is_moving = false
 	move_timer = 0.0
+
+
+# HAMMER ATTACK ANIMATIONS
+
+func animate_hammer(ability: int):
+	if hammer_tween and hammer_tween.is_running():
+		hammer_tween.kill()
+
+	hammer_attack.visible = true
+	hammer_attack.position = hammer_rest_position
+	hammer_attack.rotation = hammer_rest_rotation
+	hammer_attack.scale = Vector2.ONE
+
+	var direction := Vector2(facing_direction)
+	var angle := direction.angle() + PI / 2.0
+
+	hammer_tween = create_tween()
+	hammer_tween.set_trans(Tween.TRANS_BACK)
+	hammer_tween.set_ease(Tween.EASE_OUT)
+
+	match ability:
+		1: # Sledgehammer
+			hammer_tween.tween_property(hammer_attack, "rotation", angle - 1.4, 0.2)
+			hammer_tween.tween_property(hammer_attack, "rotation", angle + 1.0, 0.10)
+
+		2: # Impact
+			hammer_tween.tween_property(hammer_attack, "scale", Vector2(1.5, 0.7), 0.15)
+			hammer_tween.tween_property(hammer_attack, "scale", Vector2(0.8, 1.3), 0.1)
+
+		3: # Nail
+			hammer_tween.tween_property(hammer_attack, "position", hammer_rest_position + direction * 20.0, 0.12)
+			hammer_tween.tween_property(hammer_attack, "position", hammer_rest_position, 0.18)
+
+		4: # Smash
+			hammer_tween.tween_property(hammer_attack, "position", hammer_rest_position - direction * 12.0, 0.15)
+			hammer_tween.tween_property(hammer_attack, "position", hammer_rest_position + direction * 16.0, 0.10)
+
+		5: # Wolf's Smash
+			hammer_tween.tween_property(hammer_attack, "scale", Vector2(0.7, 1.3), 0.12)
+			hammer_tween.tween_property(hammer_attack, "position", hammer_rest_position + direction * 18.0, 0.12)
+
+	hammer_tween.tween_property(hammer_attack, "position", hammer_rest_position, 0.15)
+	hammer_tween.parallel().tween_property(hammer_attack, "rotation", hammer_rest_rotation, 0.15)
+	hammer_tween.parallel().tween_property(hammer_attack, "scale", Vector2.ONE, 0.15)
+	hammer_tween.tween_callback(func(): hammer_attack.visible = false)
 
 
 # HAMMER AIMING
@@ -260,6 +315,8 @@ func release_sledgehammer():
 	charge_visual_active = false
 	queue_redraw()
 
+	animate_hammer(1)
+
 	var charge_ratio = clampf(charge_timer / sledgehammer_charge_time, 0.0, 1.0)
 	var damage = int(charge_ratio * sledgehammer_max_damage)
 
@@ -283,8 +340,6 @@ func release_sledgehammer():
 # IMPACT
 
 func handle_impact(delta):
-
-
 	if impact_charging:
 		impact_timer += delta
 		repeat_delay = 0.4
@@ -301,6 +356,8 @@ func release_impact():
 	impact_charging = false
 	charge_visual_active = false
 	queue_redraw()
+
+	animate_hammer(2)
 
 	repeat_delay = impact_original_speed
 	move_duration = impact_original_move_duration
@@ -327,7 +384,6 @@ func release_impact():
 # NAIL
 
 func handle_nail(delta):
-
 	if nail_charging:
 		nail_timer += delta
 
@@ -335,6 +391,8 @@ func handle_nail(delta):
 		nail_charging = false
 		charge_visual_active = false
 		queue_redraw()
+
+		animate_hammer(3)
 
 		var target = grid_position + facing_direction
 		var charge = clampf(nail_timer / nail_charge_time, 0.0, 1.0)
@@ -344,10 +402,10 @@ func handle_nail(delta):
 			var destination = target + facing_direction * 3
 			var damage = int(charge * 50)
 			var snake_hit := false
-			
+
 			for i in range(1, 4):
 				var projectile_tile = target + facing_direction * i
-				if  hit_snake(projectile_tile, damage):
+				if hit_snake(projectile_tile, damage):
 					snake_hit = true
 					break
 
@@ -371,12 +429,12 @@ func handle_nail(delta):
 
 			windrunner.aerial_tiles.erase(target)
 			grid_manager.occupied_tiles.erase(target)
-			object.grid_position = destination
-			grid_manager.occupied_tiles[destination] = object
 
 			var tween = create_tween()
 			tween.tween_property(object, "position", grid_manager.grid_to_world(destination), 0.2)
 			await tween.finished
+
+			grid_manager.occupied_tiles[destination] = object
 			print("nail launched! damage:", int(charge * 50))
 
 		nail_timer = 0.0
@@ -392,6 +450,9 @@ func handle_smash(delta):
 			smash_charging = false
 			charge_visual_active = false
 			queue_redraw()
+
+			animate_hammer(4)
+
 			var target = grid_position + facing_direction
 
 			if hit_snake(target, 75):
@@ -434,6 +495,8 @@ func handle_wolfs_smash(delta):
 		if grid_manager.move_player(old_tile, landing_tile):
 			grid_position = landing_tile
 
+			animate_hammer(5)
+
 			var tween = create_tween()
 			tween.tween_property(self, "position", grid_manager.grid_to_world(landing_tile), move_duration)
 			await tween.finished
@@ -470,10 +533,38 @@ func get_charge_progress() -> float:
 
 
 func _draw():
+	var size = grid_manager.tile_size
+
+	# Nail trajectory preview while aiming.
+	if aiming and selected_ability == 3:
+		var start_tile = aim_direction
+
+		# Highlight the aerial object tile.
+		var target_rect = Rect2(
+			Vector2(start_tile.x * size, start_tile.y * size),
+			Vector2(size, size)
+		)
+
+		draw_rect(target_rect, Color(1.0, 0.45, 0.05, 0.35), true)
+		draw_rect(target_rect, Color(1.0, 0.45, 0.05), false, 3.0)
+
+		# Show the three tiles the launched object will travel through.
+		for i in range(1, 4):
+			var projectile_tile = start_tile + aim_direction * i
+			var projectile_rect = Rect2(
+				Vector2(projectile_tile.x * size, projectile_tile.y * size),
+				Vector2(size, size)
+			)
+
+			var alpha = 0.35 - (i - 1) * 0.08
+			draw_rect(projectile_rect, Color(0.2, 0.8, 1.0, alpha), true)
+			draw_rect(projectile_rect, Color(0.2, 0.8, 1.0, 0.9), false, 2.0)
+
+		return
+
 	if not aiming and not charge_visual_active:
 		return
 
-	var size = grid_manager.tile_size
 	var offset = Vector2(aim_direction.x, aim_direction.y) * size + Vector2(size / 2.0, size / 2.0)
 
 	var rect = Rect2(
