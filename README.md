@@ -32,8 +32,14 @@ each player has a different set of ability and they MUST cooperate to survive!!
 
 - G, H, J, K, L for abilties
 
+## Screenshots
+
+![INTERTWINE Gameplay](screenshots/ss1.png)
+![INTERTWINEOPENING](screenshots/2ss.png)
+
 
 **built with:-**
 
 ***love <3***
 and godot engine + gdscript ig.
+
