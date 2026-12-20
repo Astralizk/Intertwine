@@ -1,0 +1,45 @@
+[gd_scene format=3 uid="uid://bnghsf7qtwg7s"]
+
+[ext_resource type="Script" uid="uid://57n46bdyybda" path="res://main_menu.gd" id="1_06t4h"]
+[ext_resource type="FontFile" uid="uid://bd3xyt5wulhef" path="res://assets/sprites/hammer/Daydream DEMO.otf" id="2_fu7sn"]
+[ext_resource type="PackedScene" uid="uid://cpes1nheoeibq" path="res://main.tscn" id="2_jix8l"]
+[ext_resource type="FontFile" uid="uid://bo0sl2iqgtows" path="res://assets/sprites/hammer/PixelifySans-VariableFont_wght.ttf" id="3_jix8l"]
+
+[node name="MainMenu" type="Control" unique_id=418518369]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_06t4h")
+game_scene = ExtResource("2_jix8l")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1220405681]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.14509805, 0.14117648, 0.22745098, 1)
+
+[node name="INTERTWINE" type="Label" parent="." unique_id=323694401]
+layout_mode = 0
+offset_top = 256.0
+offset_right = 1308.0
+offset_bottom = 464.0
+theme_override_fonts/font = ExtResource("2_fu7sn")
+theme_override_font_sizes/font_size = 90
+text = "INTERTWINE"
+
+[node name="ClickAnything" type="Label" parent="." unique_id=1007967333]
+layout_mode = 0
+offset_left = 416.0
+offset_top = 448.0
+offset_right = 1431.0
+offset_bottom = 572.0
+theme_override_fonts/font = ExtResource("3_jix8l")
+theme_override_font_sizes/font_size = 30
+text = "c l i c k   a n y t h i n g   t o   p l a y"

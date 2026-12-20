@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ds1glbeqdb4nu" path="res://intro.gd" id="1_ayt76"]
 [ext_resource type="FontFile" uid="uid://bd3xyt5wulhef" path="res://assets/sprites/hammer/Daydream DEMO.otf" id="2_7a8ye"]
+[ext_resource type="PackedScene" uid="uid://bnghsf7qtwg7s" path="res://main_menu.tscn" id="2_y72e6"]
 [ext_resource type="AudioStream" uid="uid://gi501pfsn0a6" path="res://assets/sprites/hammer/Explosion_Wave.ogg" id="3_7a8ye"]
 [ext_resource type="AudioStream" uid="uid://b567smsdyxje7" path="res://assets/sprites/hammer/Punch_projectile.ogg" id="4_0a7ni"]
 
@@ -13,6 +14,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_ayt76")
+main_menu_scene = ExtResource("2_y72e6")
 
 [node name="ColorRect" type="ColorRect" parent="." unique_id=902030800]
 layout_mode = 1
@@ -21,7 +23,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 1)
+color = Color(0.14509805, 0.14117648, 0.22745098, 1)
 
 [node name="Part1" type="Label" parent="." unique_id=685411509]
 layout_mode = 1
@@ -30,24 +32,24 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -512.0
-offset_top = -72.0
-offset_right = 218.0
-offset_bottom = 277.0
+offset_left = -480.0
+offset_top = -104.0
+offset_right = 250.0
+offset_bottom = 245.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_fonts/font = ExtResource("2_7a8ye")
-theme_override_font_sizes/font_size = 100
+theme_override_font_sizes/font_size = 90
 text = "INTER"
 
 [node name="Part2" type="Label" parent="." unique_id=423272665]
 layout_mode = 0
 offset_left = 640.0
-offset_top = 288.0
+offset_top = 256.0
 offset_right = 1156.0
-offset_bottom = 641.0
+offset_bottom = 609.0
 theme_override_fonts/font = ExtResource("2_7a8ye")
-theme_override_font_sizes/font_size = 100
+theme_override_font_sizes/font_size = 90
 text = "TWINE
 "
 
