@@ -1,7 +1,7 @@
 
 # INTERTWINE
 
-a 2 person game made for taiyaki japan game jam!!!
+a 2 person game made for taiyaki japan ~~game jam~~!!!
 
 **About**
 
