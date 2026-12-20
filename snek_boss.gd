@@ -430,9 +430,9 @@ func consume_object_tile(tile: Vector2i):
 
 	if object is Node2D:
 		object.queue_free()
+ 
 
-
-#bombs bombs bomb it all until the tung tung falls skibidi skibidi
+#bombs bombs bomb 
 
 func spawn_bomb():
 	var tile := get_random_free_tile()

@@ -7,6 +7,7 @@ extends CharacterBody2D
 
 @export var wind_cooldown := 0.3
 @export var cloak_cooldown := 2.0
+@export var lords_wind_cooldown := 25.0
 @export var curse_max_range := 7
 @export var max_health := 100
 
@@ -24,6 +25,7 @@ var facing_direction := Vector2i.DOWN
 var wind_cooldowns := {}
 var aerial_tiles: Dictionary = {}
 var curse_path: Array[Vector2i] = []
+var lords_wind_timer := 0.0
 var health := 100
 var game_over := false
 
@@ -49,11 +51,14 @@ func get_input_direction() -> Vector2i:
 	return direction
 
 func _process(delta):
-	
+	if lords_wind_timer > 0.0:
+		lords_wind_timer = maxf(0.0, lords_wind_timer - delta)
+
 	if handle_aiming():
 		update_sprite(Vector2i.ZERO)
+		queue_redraw()
 		return
-		
+
 	var direction := get_input_direction()
 	if direction != last_direction:
 		move_timer = 0.0
@@ -114,6 +119,11 @@ func handle_wind_abilities():
 func start_aiming(ability: int):
 	if not aiming:
 		aim_direction = facing_direction
+
+	if ability == 5:
+		curse_path.clear()
+		curse_path.append(grid_position)
+
 	selected_ability = ability
 	aiming = true
 	queue_redraw()
@@ -275,6 +285,7 @@ func aerial_draft():
 	object.position.y -= 48
 
 	print("aerotile created: ", target)
+
 #windmadsterds cloak
 func windmasters_cloak():
 	var destination := grid_position
@@ -302,50 +313,144 @@ func windmasters_cloak():
 
 
 #lord in yellows wind
-func lords_wind():
-	if snake_boss != null and is_instance_valid(snake_boss):
-		for i in range(1, 4):
-			var target := grid_position + facing_direction * i
+func is_in_lords_wind_lane(tile: Vector2i) -> bool:
+	var side_direction := Vector2i(-facing_direction.y, facing_direction.x)
+	var offset := tile - grid_position
 
-			if snake_boss.head_position == target:
-				push_snake(facing_direction)
+	var forward_distance := offset.x * facing_direction.x + offset.y * facing_direction.y
+	var side_distance := offset.x * side_direction.x + offset.y * side_direction.y
+
+	return forward_distance > 0 and abs(side_distance) <= 1
+
+
+func lords_wind():
+	if lords_wind_timer > 0.0:
+		print("LORD'S WIND IS ON COOLDOWN")
+		return
+
+	lords_wind_timer = lords_wind_cooldown
+
+	var max_distance := maxi(grid_manager.arena_width, grid_manager.arena_height)
+
+	# Push the snake if any part is caught in the wind.
+	if snake_boss != null and is_instance_valid(snake_boss):
+		var snake_caught := is_in_lords_wind_lane(snake_boss.head_position)
+
+		for segment in snake_boss.body_positions:
+			if is_in_lords_wind_lane(segment):
+				snake_caught = true
 				break
 
-	for i in range(3, 0, -1):
-		var target := grid_position + facing_direction * i
+		if snake_caught:
+			for i in range(3):
+				if not push_snake(facing_direction):
+					break
 
-		if not grid_manager.is_inside_arena(target):
-			continue
+	# Push everything else, starting from the furthest tiles.
+	for distance in range(max_distance, 0, -1):
+		for side in range(-1, 2):
+			var side_direction := Vector2i(-facing_direction.y, facing_direction.x)
+			var target := grid_position + facing_direction * distance + side_direction * side
 
-		move_object(target, facing_direction)
+			if not grid_manager.is_inside_arena(target):
+				continue
+
+			if snake_boss != null and is_instance_valid(snake_boss):
+				if target == snake_boss.head_position or target in snake_boss.body_positions:
+					continue
+
+			var current_tile := target
+
+			for step in range(3):
+				if move_object(current_tile, facing_direction):
+					current_tile += facing_direction
+				else:
+					break
 
 
 #BREEZE CYRSE
+func move_curse_object(tile: Vector2i, destination: Vector2i) -> bool:
+	if tile == destination:
+		return false
+
+	if not grid_manager.is_inside_arena(destination):
+		return false
+
+	if grid_manager.is_tile_occupied(destination):
+		return false
+
+	if snake_boss != null and is_instance_valid(snake_boss):
+		if destination == snake_boss.head_position or destination in snake_boss.body_positions:
+			return false
+
+	if snake_boss != null and is_instance_valid(snake_boss):
+		var apple_index = snake_boss.apples.find(tile)
+		if apple_index != -1:
+			if destination in snake_boss.apples or destination in snake_boss.bombs:
+				return false
+
+			snake_boss.apples[apple_index] = destination
+			snake_boss.queue_redraw()
+			return true
+
+		var bomb_index = snake_boss.bombs.find(tile)
+		if bomb_index != -1:
+			if destination in snake_boss.apples or destination in snake_boss.bombs:
+				return false
+
+			snake_boss.bombs[bomb_index] = destination
+			snake_boss.queue_redraw()
+			return true
+
+	if not grid_manager.is_tile_occupied(tile):
+		return false
+
+	var object = grid_manager.occupied_tiles[tile]
+
+	if object is bool or object == self:
+		return false
+
+	grid_manager.occupied_tiles.erase(tile)
+	grid_manager.occupied_tiles[destination] = object
+
+	if object.has_meta("grid_position"):
+		object.set_meta("grid_position", destination)
+	else:
+		for property in object.get_property_list():
+			if property.name == "grid_position":
+				object.set("grid_position", destination)
+				break
+
+	if object is Node2D:
+		var tween := create_tween()
+		tween.tween_property(object, "position", grid_manager.grid_to_world(destination), 0.2)
+
+	return true
+
+
 func breezes_curse():
+	if curse_path.size() < 2:
+		print("BREEZE'S CURSE: draw a path first")
+		return
+
+	var destination: Vector2i = curse_path[-1]
+
+	# Pull objects on the drawn path to its endpoint.
+	for i in range(curse_path.size() - 2, 0, -1):
+		var tile: Vector2i = curse_path[i]
+		move_curse_object(tile, destination)
+
+	# Pull the snake if its head is on the drawn path.
+	if snake_boss != null and is_instance_valid(snake_boss):
+		var snake_index := curse_path.find(snake_boss.head_position)
+
+		if snake_index > 0:
+			var pull_direction: Vector2i = curse_path[snake_index - 1] - curse_path[snake_index]
+			push_snake(pull_direction)
+
 	curse_path.clear()
 
-	for i in range(1, curse_max_range + 1):
-		var tile := grid_position + facing_direction * i
 
-		if not grid_manager.is_inside_arena(tile):
-			break
-
-		curse_path.append(tile)
-
-	# Pull objects toward Windrunner.
-	for i in range(curse_path.size()):
-		var tile := curse_path[i]
-		move_object(tile, -facing_direction)
-
-	# Pull snake toward Windrunner.
-	if snake_boss != null and is_instance_valid(snake_boss):
-		var snake_head: Vector2i = snake_boss.head_position
-		var distance: int = abs(snake_head.x - grid_position.x) + abs(snake_head.y - grid_position.y)
-
-		if distance <= curse_max_range:
-			push_snake(-facing_direction)
-			
-			
 #damage taking
 func take_damage(amount: int):
 	if game_over:
@@ -392,9 +497,10 @@ func update_sprite(direction: Vector2i):
 func handle_aiming() -> bool:
 	if not aiming:
 		return false
+
 	for i in range(1, 6):
 		var action = "WIND " + str(i)
-		
+
 		if Input.is_action_just_pressed(action):
 			if selected_ability == i:
 				facing_direction = aim_direction
@@ -402,30 +508,42 @@ func handle_aiming() -> bool:
 				confirm_aim()
 			else:
 				selected_ability = i
-				
+
 			queue_redraw()
 			return true
-		
-	if not aiming:
-		return false
-		
+
 	var up_action = "P1 UP" if player_number == 1 else "P2 UP"
 	var down_action = "P1 DOWN" if player_number == 1 else "P2 DOWN"
 	var left_action = "P1 LEFT" if player_number == 1 else "P2 LEFT"
 	var right_action = "P1 RIGHT" if player_number == 1 else "P2 RIGHT"
-	
+
+	var direction := Vector2i.ZERO
+
 	if Input.is_action_just_pressed(up_action):
-		aim_direction = Vector2i.UP
+		direction = Vector2i.UP
 	elif Input.is_action_just_pressed(down_action):
-		aim_direction = Vector2i.DOWN
+		direction = Vector2i.DOWN
 	elif Input.is_action_just_pressed(left_action):
-		aim_direction = Vector2i.LEFT
+		direction = Vector2i.LEFT
 	elif Input.is_action_just_pressed(right_action):
-		aim_direction = Vector2i.RIGHT
-		
+		direction = Vector2i.RIGHT
+
+	if selected_ability == 5 and direction != Vector2i.ZERO:
+		if curse_path.size() <= curse_max_range:
+			var next_tile: Vector2i = curse_path[-1] + direction
+
+			if grid_manager.is_inside_arena(next_tile):
+				curse_path.append(next_tile)
+				aim_direction = direction
+
+	elif direction != Vector2i.ZERO:
+		aim_direction = direction
+
 	if Input.is_action_just_pressed("ui_cancel"):
 		aiming = false
-		
+		selected_ability = 0
+		curse_path.clear()
+
 	queue_redraw()
 	return true
 	
@@ -443,12 +561,32 @@ func confirm_aim():
 			breezes_curse()
 		
 	selected_ability = 0
+	queue_redraw()
 			
 func _draw():
 	if not aiming:
 		return
-		
+
 	var size = grid_manager.tile_size
-	var offset = Vector2(aim_direction.x, aim_direction.y) * size  + Vector2(size / 2.0, size / 2.0)
-		
+
+	if selected_ability == 5:
+		var points := PackedVector2Array()
+
+		for tile in curse_path:
+			var point := Vector2(
+				(tile.x - grid_position.x) * size + size / 2.0,
+				(tile.y - grid_position.y) * size + size / 2.0
+			)
+			points.append(point)
+
+		if points.size() > 1:
+			draw_polyline(points, Color.CYAN, 4.0, true)
+
+		for point in points:
+			draw_circle(point, 5.0, Color.CYAN)
+
+		return
+
+	var offset = Vector2(aim_direction.x, aim_direction.y) * size + Vector2(size / 2.0, size / 2.0)
+
 	draw_rect(Rect2(offset - Vector2(size / 2, size / 2), Vector2(size, size)), Color.CYAN, false, 3.0)

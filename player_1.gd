@@ -39,6 +39,7 @@ var impact_charging := false
 var impact_timer := 0.0
 var impact_stunned := false
 var impact_original_speed := repeat_delay
+var impact_original_move_duration := move_duration
 
 var health := 100
 var game_over := false
@@ -282,9 +283,7 @@ func release_sledgehammer():
 # IMPACT
 
 func handle_impact(delta):
-	if Input.is_action_just_pressed("HAMMER 2") and not impact_charging:
-		impact_charging = true
-		impact_timer = 0.0
+
 
 	if impact_charging:
 		impact_timer += delta
@@ -304,7 +303,7 @@ func release_impact():
 	queue_redraw()
 
 	repeat_delay = impact_original_speed
-	move_duration = 0.11
+	move_duration = impact_original_move_duration
 
 	var charge_ratio = clampf(impact_timer / impact_max_charge, 0.0, 1.0)
 	var damage = int(impact_damage * charge_ratio)
@@ -328,9 +327,6 @@ func release_impact():
 # NAIL
 
 func handle_nail(delta):
-	if Input.is_action_just_pressed("HAMMER 3") and not nail_charging:
-		nail_charging = true
-		nail_timer = 0.0
 
 	if nail_charging:
 		nail_timer += delta
@@ -347,8 +343,15 @@ func handle_nail(delta):
 			var object = windrunner.aerial_tiles[target]
 			var destination = target + facing_direction * 3
 			var damage = int(charge * 50)
+			var snake_hit := false
+			
+			for i in range(1, 4):
+				var projectile_tile = target + facing_direction * i
+				if  hit_snake(projectile_tile, damage):
+					snake_hit = true
+					break
 
-			if hit_snake(destination, damage):
+			if snake_hit:
 				windrunner.aerial_tiles.erase(target)
 				grid_manager.occupied_tiles.erase(target)
 				object.queue_free()
@@ -373,7 +376,7 @@ func handle_nail(delta):
 
 			var tween = create_tween()
 			tween.tween_property(object, "position", grid_manager.grid_to_world(destination), 0.2)
-
+			await tween.finished
 			print("nail launched! damage:", int(charge * 50))
 
 		nail_timer = 0.0
@@ -382,19 +385,13 @@ func handle_nail(delta):
 # SMASH
 
 func handle_smash(delta):
-	if Input.is_action_just_pressed("HAMMER 4") and not smash_charging:
-		smash_charging = true
-		smash_timer = 0.0
-
 	if smash_charging:
 		smash_timer += delta
 
-	if Input.is_action_just_released("HAMMER 4") and smash_charging:
-		smash_charging = false
-		charge_visual_active = false
-		queue_redraw()
-
 		if smash_timer >= smash_charge_time:
+			smash_charging = false
+			charge_visual_active = false
+			queue_redraw()
 			var target = grid_position + facing_direction
 
 			if hit_snake(target, 75):
@@ -413,8 +410,6 @@ func handle_smash(delta):
 					print("cant smash a play- ayo??")
 			else:
 				print("nothing to smash :<")
-		else:
-			print("smash got canceled cuz not charged enough")
 
 		smash_timer = 0.0
 
@@ -441,7 +436,7 @@ func handle_wolfs_smash(delta):
 
 			var tween = create_tween()
 			tween.tween_property(self, "position", grid_manager.grid_to_world(landing_tile), move_duration)
-
+			await tween.finished
 			var strike_tile = landing_tile + facing_direction
 
 			if hit_snake(strike_tile, 100):
