@@ -32,10 +32,10 @@ each player has a different set of ability and they MUST cooperate to survive!!
 
 - G, H, J, K, L for abilties
 
-## Screenshots
+**Screenshots**
 
-![INTERTWINE Gameplay](screenshots/ss1.png)
-![INTERTWINEOPENING](screenshots/2ss.png)
+![INTERTWINE Gameplay](https://github.com/Astralizk/Intertwine/blob/main/1ss.png)
+![INTERTWINEOPENING](https://github.com/Astralizk/Intertwine/blob/main/ss2.png)
 
 
 **built with:-**
