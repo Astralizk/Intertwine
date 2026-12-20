@@ -149,8 +149,27 @@ func _process(delta):
 		move_timer = repeat_delay
 
 
+
 func move_to_tile(direction: Vector2i):
 	var target_tile := grid_position + direction
+
+	if not grid_manager.is_inside_arena(target_tile):
+		return
+
+	if snake_boss != null and is_instance_valid(snake_boss):
+		if target_tile in snake_boss.bombs:
+			snake_boss.bombs.erase(target_tile)
+			snake_boss.queue_redraw()
+			take_damage(snake_boss.bomb_damage)
+			return
+
+		if target_tile == snake_boss.head_position:
+			snake_boss.damage_player(self, snake_boss.player_damage, true)
+			return
+
+		if target_tile in snake_boss.body_positions:
+			snake_boss.damage_player(self, snake_boss.player_damage, false)
+			return
 
 	if not grid_manager.move_player(grid_position, target_tile):
 		return
@@ -619,35 +638,14 @@ func take_damage(amount: int):
 	if health <= 0:
 		end_run()
 
-
 func end_run():
 	if game_over:
 		return
 
 	game_over = true
-	print("run is over gng")
 
-	var player1 = get_parent().get_node_or_null("Player1")
-	var player2 = get_parent().get_node_or_null("Player2")
-	var boss = get_parent().get_node_or_null("SnekBoss")
-
-	if player1:
-		player1.set_process(false)
-		player1.set_physics_process(false)
-
-	if player2:
-		player2.set_process(false)
-		player2.set_physics_process(false)
-
-	if boss:
-		boss.queue_free()
-
-	if player1:
-		player1.queue_free()
-
-	if player2:
-		player2.queue_free()
-
+	var death_screen = preload("res://death_screen.tscn").instantiate()
+	get_tree().root.add_child(death_screen)
 
 # SPRITES
 

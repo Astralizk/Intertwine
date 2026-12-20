@@ -18,6 +18,7 @@
 [ext_resource type="Texture2D" uid="uid://b67nhqxe0fs74" path="res://assets/sprites/hammer/Water Temple Sample sheet_32.png" id="13_ycdy4"]
 [ext_resource type="Script" uid="uid://dnlj5g450f516" path="res://ui.gd" id="17_074og"]
 [ext_resource type="FontFile" uid="uid://bo0sl2iqgtows" path="res://assets/sprites/hammer/PixelifySans-VariableFont_wght.ttf" id="17_yaehf"]
+[ext_resource type="FontFile" uid="uid://bd3xyt5wulhef" path="res://assets/sprites/hammer/Daydream DEMO.otf" id="19_cegan"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_dg77c"]
 atlas = ExtResource("2_272bh")
@@ -440,16 +441,29 @@ theme_override_font_sizes/font_size = 32
 text = "Quitting...."
 
 [node name="Player1HP" type="ProgressBar" parent="UI" unique_id=864278760]
-offset_right = 256.0
-offset_bottom = 27.0
+offset_left = 32.0
+offset_top = 32.0
+offset_right = 288.0
+offset_bottom = 77.0
+theme_override_colors/font_color = Color(0.99091715, 0.450275, 0.47006047, 1)
+theme_override_fonts/font = ExtResource("19_cegan")
+theme_override_font_sizes/font_size = 24
 
 [node name="Player2HP" type="ProgressBar" parent="UI" unique_id=1527584735]
-offset_left = 1056.0
+offset_left = 1024.0
+offset_top = 32.0
 offset_right = 1248.0
-offset_bottom = 27.0
+offset_bottom = 77.0
+theme_override_colors/font_color = Color(0, 0.9005383, 0.92813236, 1)
+theme_override_colors/font_outline_color = Color(0.7372048, 0.072560884, 0.35354474, 1)
+theme_override_fonts/font = ExtResource("19_cegan")
+theme_override_font_sizes/font_size = 24
 
 [node name="SnakeHP" type="ProgressBar" parent="UI" unique_id=269884576]
 offset_left = 128.0
-offset_top = 672.0
+offset_top = 640.0
 offset_right = 1152.0
-offset_bottom = 699.0
+offset_bottom = 683.0
+theme_override_colors/font_color = Color(0.2997694, 0.6701568, 1.92523e-07, 1)
+theme_override_fonts/font = ExtResource("17_yaehf")
+theme_override_font_sizes/font_size = 32

@@ -112,8 +112,27 @@ func _process(delta):
 		move_timer = repeat_delay
 
 
+
 func move_to_tile(direction: Vector2i):
 	var target_tile := grid_position + direction
+
+	if not grid_manager.is_inside_arena(target_tile):
+		return
+
+	if snake_boss != null and is_instance_valid(snake_boss):
+		if target_tile in snake_boss.bombs:
+			snake_boss.bombs.erase(target_tile)
+			snake_boss.queue_redraw()
+			take_damage(snake_boss.bomb_damage)
+			return
+
+		if target_tile == snake_boss.head_position:
+			snake_boss.damage_player(self, snake_boss.player_damage, true)
+			return
+
+		if target_tile in snake_boss.body_positions:
+			snake_boss.damage_player(self, snake_boss.player_damage, false)
+			return
 
 	if not grid_manager.move_player(grid_position, target_tile):
 		return
@@ -127,7 +146,6 @@ func move_to_tile(direction: Vector2i):
 	grid_position = target_tile
 	is_moving = false
 	move_timer = 0.0
-
 
 func handle_wind_abilities():
 	if Input.is_action_just_pressed("WIND 1"):

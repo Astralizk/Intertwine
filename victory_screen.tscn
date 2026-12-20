@@ -1,0 +1,66 @@
+[gd_scene format=3 uid="uid://de4tpjra4e6js"]
+
+[ext_resource type="Script" uid="uid://dl2m5behuxk01" path="res://death_screen.gd" id="1_qyds8"]
+[ext_resource type="FontFile" uid="uid://bo0sl2iqgtows" path="res://assets/sprites/hammer/PixelifySans-VariableFont_wght.ttf" id="2_r8dr5"]
+
+[node name="VictoryScreen" type="Control" unique_id=801444514]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_qyds8")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1581803569]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0.36836356, 0.32363245, 1)
+
+[node name="Label" type="Label" parent="." unique_id=1003632306]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.432
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -384.0
+offset_top = -127.68002
+offset_right = 366.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_fonts/font = ExtResource("2_r8dr5")
+theme_override_font_sizes/font_size = 128
+text = "you died gng"
+
+[node name="RETRY" type="Button" parent="." unique_id=171165342]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -128.0
+offset_top = 14.0
+offset_right = 120.32007
+offset_bottom = 61.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_fonts/font = ExtResource("2_r8dr5")
+theme_override_font_sizes/font_size = 32
+text = "R E T R Y"
+
+[node name="MAIN MENU" type="Button" parent="." unique_id=201263047]
+layout_mode = 0
+offset_left = 512.0
+offset_top = 448.0
+offset_right = 768.0
+offset_bottom = 480.0
+theme_override_fonts/font = ExtResource("2_r8dr5")
+theme_override_font_sizes/font_size = 32
+text = "MAIN MENU"

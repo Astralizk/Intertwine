@@ -3,8 +3,8 @@ extends Node2D
 
 #snek boss settings gng
 @export var starting_segments := 4
-@export var segment_health := 200
-@export var head_health := 600
+@export var segment_health := 100
+@export var head_health := 200
 @export var normal_move_delay := 0.4
 @export var frenzy_move_delay := 0.12
 @export var apple_spawn_interval := 4.0
@@ -20,6 +20,7 @@ extends Node2D
 @export var burrow_damage := 20
 @export var trick_dash_steps := 5
 
+@export var bite_knockback_tiles := 1
 
 const TILE_SIZE := 32
 
@@ -430,7 +431,7 @@ func consume_object_tile(tile: Vector2i):
 
 	if object is Node2D:
 		object.queue_free()
- 
+
 
 #bombs bombs bomb 
 
@@ -567,10 +568,57 @@ func damage_player(player: Node2D, damage_amount: int = -1, stun: bool = true):
 		player.take_damage(actual_damage)
 
 	#stun tung tung
-	if stun and player.has_method("apply_stun"):
-		player.apply_stun(player_stun_time)
+	if stun:
+		if player.has_method("apply_stun"):
+			player.apply_stun(player_stun_time)
+
+		knockback_player(player)
 
 
+#GRID KNOCKBACK GNG
+
+func knockback_player(player: Node2D):
+	if player.is_moving:
+		return
+
+	var player_tile: Vector2i = player.grid_position
+	var direction := player_tile - head_position
+
+	if direction == Vector2i.ZERO:
+		return
+
+	if abs(direction.x) > abs(direction.y):
+		direction = Vector2i(signi(direction.x), 0)
+	else:
+		direction = Vector2i(0, signi(direction.y))
+
+	var target_tile := player_tile + direction * bite_knockback_tiles
+
+	if not grid_manager.is_inside_arena(target_tile):
+		return
+
+	if target_tile == head_position or target_tile in body_positions:
+		return
+
+	if target_tile in bombs or target_tile in apples or target_tile in released_tiles:
+		return
+
+	if grid_manager.is_tile_occupied(target_tile):
+		return
+
+	grid_manager.occupied_tiles.erase(player_tile)
+	grid_manager.occupied_tiles[target_tile] = true
+
+	player.grid_position = target_tile
+	player.is_moving = true
+	player.move_timer = 0.0
+
+	var tween := player.create_tween()
+	tween.tween_property(player, "position", grid_manager.grid_to_world(target_tile), 0.11)
+	await tween.finished
+
+	player.is_moving = false
+	player.move_timer = 0.0
 func get_player_tile(player: Node2D) -> Vector2i:
 	var player_grid_position = player.get("grid_position")
 
@@ -850,13 +898,14 @@ func update_snake_sprites():
 
 
 func draw_health_bar(tile: Vector2i, current_hp: int, max_hp: int):
-	var bar_pos: Vector2 = grid_manager.grid_to_world(tile) + Vector2(4, 2)
-	var bar_size := Vector2(24, 2)
+	var bar_pos: Vector2 = grid_manager.grid_to_world(tile) + Vector2(4, 28)
+	var bar_size := Vector2(24, 3)
 	var ratio := clampf(float(current_hp) / float(max_hp), 0.0, 1.0)
 	
 	draw_rect(Rect2(bar_pos, bar_size), Color.DARK_RED)
 	draw_rect(Rect2(bar_pos, Vector2(bar_size.x * ratio, bar_size.y)), Color.LIME_GREEN)
-	
+
+
 func _draw():
 	for tile in apples:
 		draw_texture(apple_texture, grid_manager.grid_to_world(tile))
@@ -864,7 +913,7 @@ func _draw():
 	for tile in bombs: 
 		draw_texture(bomb_texture, grid_manager.grid_to_world(tile))
 		
-		# head health
+	# head health
 	draw_health_bar(head_position, head_current_health, head_health)
 
 	# individual segment health
